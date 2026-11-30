@@ -1,3 +1,23 @@
+# SSN2 0.6.0
+
+## Major Updates
+
+* Added big data support for conditional simulation (`conditional()`) via the `local` argument.
+* Added support for simulating large spatial data on stream networks (`ssn_simulate()` and the helper functions `ssn_rnorm()`, `ssn_rbinom()`, `ssn_rbeta()`, `ssn_rpois()`, `ssn_rnbinom()`, `ssn_rgamma()`, and `ssn_rinvgauss()`) via the `local` argument.
+
+## Minor Updates
+
+* Added support for `"subset"` and `"hybrid"` values to the `method` element of `local` when `predict(object, newdata, block = TRUE, local, ...)`. Block prediction with `local` now defaults to `local$method = "subset"` and `local$method_new = "subset"` with `local$ordering = "grts"`.
+* Added a `fit_correct` argument to `predict()`, `augment()`, `loocv()`, `kcv()`, and `conditional()` for `ssn_glm()` models, which applies Laplace mean corrections to predictions and conditional simulations (on both the link and response scale).
+* Added support for `index` and `index_new` elements to the `local` list when `predict(object, newdata, block = TRUE, ...)`. `index` and `index_new` indicate which elements of `object` and `newdata`, respectively, are used for block prediction.
+* Minor `spmodel` alignment updates.
+* Minor efficiency updates.
+
+## Bug Fixes
+
+* Fixed a bug that affected the block prediction standard errors when `local$method_new = "subset"`.
+* Fixed a bug that affected `vcov(object, var_correct = TRUE, ...)` when `object` was fit with `ssn_glm(..., local)` and `local$var_adjust` was not equal to `"none"`.
+
 # SSN2 0.5.0
 
 This update was focused on enhancing `SSN2` alignment with `spmodel`.
@@ -6,7 +26,6 @@ This update was focused on enhancing `SSN2` alignment with `spmodel`.
 
 * Added `"wave"` tail-up and tail-down covariance types. The wave covariance has oscillatory behavior that decays in magnitude with distance.
 * Added support for conditional simulation via `conditional()` for `ssn_lm()` and `ssn_glm()` model objects, which draws simulated values from the distribution of `newdata` conditional on observed data.
-* Added support for simulating large spatial data on stream networks (`ssn_simulate()` and the helper functions `ssn_rnorm()`, `ssn_rbinom()`, `ssn_rbeta()`, `ssn_rpois()`, `ssn_rnbinom()`, `ssn_rgamma()`, and `ssn_rinvgauss()`) via the `local` argument.
 * Added support for a spatial decorrelation transformation, a preprocessing and postprocessing approach that lets machine learning algorithms (via `ranger`, `randomForest`, or `xgboost`) account for spatial covariance. `ssn_decorrelate()` estimates decorrelation parameters via a grid search evaluated on training/test splits or cross-validation and fits a machine learning model to the decorrelated data; `ssn_decorrelate_data()`, `ssn_decorrelate_grid()`, `ssn_decorrelate_newdata()`, and `ssn_recorrelate_newdata()` support the underlying transformation and grid search steps; and `predict()`, `print()`, and `tidy()` methods are provided for `ssn_decorrelate()` model objects.
 * Added Satterthwaite denominator degrees of freedom (ddf) support for `ssn_lm()` model objects, for `t`-based (rather than asymptotic `z`-based) inference in small samples.
     * Added `satterthwaite()`, which computes Satterthwaite ddfs for the fixed effect coefficients of an `ssn_lm()` model object.
@@ -26,7 +45,6 @@ This update was focused on enhancing `SSN2` alignment with `spmodel`.
 
 ## Minor Updates
 
-* Added a `fit_correct` argument to `predict()`, `augment()`, `loocv()`, `kcv()`, and `conditional()` for `ssn_glm()` models, which applies Laplace mean corrections to predictions and conditional simulations (on both the link and response scale).
 * Updated the Laplace log-likelihood evaluation to use the determinant of the unprojected Hessian for maximum likelihood estimation. This is a breaking change that affects backwards compatibility.
 * Restored the Laplace log-likelihood constant `n / 2 * log(2 * pi)` so likelihood-based statistics are comparable on the standard scale. This is a breaking change that affects backwards compatibility.
 * Various minor updates to enhance alignment with `spmodel`.

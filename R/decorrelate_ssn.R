@@ -1310,7 +1310,9 @@ get_decorrelate_order <- function(rows, ordering = NULL, data = NULL) {
         data.frame(x = x, y = y, .index. = seq_len(n)),
         coords = c("x", "y"), crs = NA
       )
-      samp <- spsurvey::grts(frame, n_base = n, projcrs_check = FALSE)
+      args <- list(frame, n_base = n, projcrs_check = FALSE)
+      if ("sp_balance" %in% names(formals(spsurvey::grts))) args$sp_balance <- FALSE
+      samp <- do.call(spsurvey::grts, args)
       ord <- samp$sites_base$.index.
     }
   }

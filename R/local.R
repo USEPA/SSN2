@@ -158,11 +158,11 @@ get_local_list_prediction_block <- function(local) {
       stop("local must be TRUE, FALSE, or a local-control list.", call. = FALSE)
     }
     local <- if (local) {
-      list(method = "covariance", size = 4000L, method_new = "basis", size_new = 4000L,
-           ordering = "pid", chunk_size = 1000L, parallel = FALSE)
+      list(method = "subset", size = 4000L, method_new = "subset", size_new = 4000L,
+           ordering = "grts", parallel = FALSE)
     } else {
       list(method = "all", method_new = "basis", size_new = Inf,
-           ordering = "pid", chunk_size = 1000L, parallel = FALSE)
+           ordering = "grts", parallel = FALSE)
     }
   }
   if (!is.list(local)) {
@@ -170,29 +170,29 @@ get_local_list_prediction_block <- function(local) {
   }
 
   names_local <- names(local)
-  if (!is.null(local[["method"]]) && !local[["method"]] %in% c("all", "covariance")) {
-    stop("Invalid local method. Local method must be \"all\" or \"covariance\".", call. = FALSE)
+  if (!is.null(local[["method"]]) && !local[["method"]] %in% c("all", "covariance", "subset", "hybrid")) {
+    stop("Invalid local method. Choose \"all\", \"covariance\", \"subset\", or \"hybrid\".", call. = FALSE)
   }
   if (!is.null(local[["method_new"]]) && !local[["method_new"]] %in% c("basis", "subset")) {
     stop("local$method_new must be \"basis\" or \"subset\".", call. = FALSE)
   }
 
-  if (!"method" %in% names_local) local$method <- "covariance"
-  if (identical(local[["method"]], "covariance") && !"size" %in% names_local) local$size <- 4000L
-  if (!"method_new" %in% names_local) local$method_new <- "basis"
+  if (!"method" %in% names_local) local$method <- "subset"
+  if (!identical(local[["method"]], "all") && !"size" %in% names_local) local$size <- 4000L
+  if (!"method_new" %in% names_local) local$method_new <- "subset"
   if (!"size_new" %in% names_local) local$size_new <- 4000L
-  local$ordering <- get_decorrelate_ordering(local[["ordering"]])
-  if (!"chunk_size" %in% names_local) local$chunk_size <- 1000L
+  local$ordering <- get_decorrelate_ordering(if (is.null(local[["ordering"]])) "grts" else local[["ordering"]])
   if (!"parallel" %in% names_local) local$parallel <- FALSE
 
-  numeric_names <- c("size_new", "chunk_size")
-  if (identical(local[["method"]], "covariance") || "size" %in% names(local)) {
+  numeric_names <- "size_new"
+  if ("chunk_size" %in% names_local) numeric_names <- c(numeric_names, "chunk_size")
+  if (!identical(local[["method"]], "all") || "size" %in% names(local)) {
     numeric_names <- c("size", numeric_names)
   }
   for (name in numeric_names) {
     value <- local[[name]]
     if (is.null(value) || length(value) != 1 || !is.numeric(value) || is.na(value) ||
-        value < 1 || (name != "size_new" && !is.finite(value))) {
+        value < 1 || (name == "chunk_size" && !is.finite(value))) {
       stop("local$", name, " must be a single positive number.", call. = FALSE)
     }
     if (is.finite(value)) local[[name]] <- as.integer(value)

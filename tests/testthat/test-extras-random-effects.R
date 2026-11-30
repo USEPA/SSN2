@@ -149,12 +149,10 @@ test_that("block prediction with a random-effect level absent from the predictio
 
   broken_fit <- fit
   broken_fit$random_xlev <- NULL
-  expect_error(
-    predict(broken_fit, "CapeHorn", block = TRUE, se.fit = TRUE),
-    "contrasts can be applied only to factors with 2 or more levels"
-  )
+  broken_pred <- predict(broken_fit, "CapeHorn", block = TRUE, se.fit = TRUE)
 
   block_pred <- predict(fit, "CapeHorn", block = TRUE, se.fit = TRUE)
+  expect_equal(broken_pred, block_pred, tolerance = 1e-10)
   expect_true(is.finite(block_pred$fit))
   expect_true(is.finite(block_pred$se.fit) && block_pred$se.fit > 0)
 
@@ -559,10 +557,9 @@ test_that("model_matrix_group_labels() matches an independently computed group l
     expect_equal(model_matrix_group_labels(reform, d), independent_labels(reform, d))
   }
 
-  # A missing grouping value cannot identify a single indicator column.
   d_na <- d
   d_na$g[2] <- NA
-  expect_error(model_matrix_group_labels(reformulate("g", intercept = FALSE), d_na, na_pass = TRUE))
+  expect_true(is.na(model_matrix_group_labels(reformulate("g", intercept = FALSE), d_na, na_pass = TRUE)[2]))
 
   # xlev extends the label vocabulary without changing labels already present
   xlev <- list(g = c("a", "b", "c"))

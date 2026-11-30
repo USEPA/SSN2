@@ -9,8 +9,8 @@ test_that("block controls resolve exact names before applying defaults", {
     for (controls in list(list(method_new = method_new),
                          list(method_new = method_new, size_new = 3))) {
       expect_warning(actual <- resolve(controls), NA)
-      expect_identical(actual, resolve(c(controls, list(method = "covariance"))))
-      expect_identical(actual$method, "covariance")
+      expect_identical(actual, resolve(c(controls, list(method = "subset"))))
+      expect_identical(actual$method, "subset")
       expect_identical(actual$size, 4000L)
     }
   }
@@ -18,7 +18,7 @@ test_that("block controls resolve exact names before applying defaults", {
   expect_identical(resolve(FALSE), resolve(list(method = "all", method_new = "basis", size_new = Inf)))
   expect_null(resolve(list(method = "all", size_new = 3))[["size"]])
   expect_identical(resolve(list(size = 5, size_new = 3))$size, 5L)
-  expect_error(resolve(list(method = "subset")), "Invalid local method")
+  expect_error(resolve(list(method = "invalid")), "Invalid local method")
   expect_error(resolve(list(method_new = "covariance")), "local\\$method_new")
   expect_error(resolve(list(method_new = "subset", size_new = 0)), "local\\$size_new")
 })
@@ -55,16 +55,21 @@ test_that("exported block controls preserve predictions and selected rows", {
   for (method_new in c("subset", "basis")) {
     controls <- list(method_new = method_new, size = 6, size_new = 3,
                      ordering = "none", chunk_size = 4)
+    set.seed(2)
     omitted <- run(controls)
-    explicit <- run(c(list(method = "covariance"), controls))
+    set.seed(2)
+    explicit <- run(c(list(method = "subset"), controls))
     expect_equal(omitted$result, explicit$result, tolerance = 1e-12)
     expect_identical(omitted$selected, explicit$selected)
+    covariance <- run(c(list(method = "covariance"), controls))
     rows <- if (method_new == "subset") 1:3 else 1:12
     c0 <- colMeans(cross_cov[rows, , drop = FALSE])
-    expected_obs <- order(c0, decreasing = TRUE)[seq_len(6)]
-    expect_identical(omitted$selected$nodes, 1:3)
-    expect_identical(omitted$selected$grid, rows)
-    expect_identical(omitted$selected$obs, expected_obs)
+    expected_obs <- order(abs(c0))[seq(from = fit$n, to = fit$n - 5L)]
+    expect_identical(covariance$selected$nodes, 1:3)
+    expect_identical(covariance$selected$grid, rows)
+    expect_identical(covariance$selected$obs, expected_obs)
+    pinned <- run(c(list(method = "all", index = expected_obs), controls))
+    expect_equal(covariance$result, pinned$result, tolerance = 1e-12)
 
     all <- run(c(list(method = "all"), controls))
     expect_identical(all$selected$nodes, 1:3)
@@ -218,11 +223,12 @@ test_that("explicit block rows replace selection but not mean-only predictions",
   grid <- fit$ssn.object$preds$CapeHorn
   c0 <- colMeans(as.matrix(covmatrix(fit, "CapeHorn")))
   keep <- tail(order(c0), 6)
-  expect_equal(run(list(size = 6)), run(list(index = keep)), tolerance = 1e-12)
+  expect_equal(run(list(method = "covariance", size = 6, method_new = "basis")),
+    run(list(index = keep, method_new = "basis")), tolerance = 1e-12)
   for (method_new in c("subset", "basis")) {
     nodes <- get_block_nodes(grid, 4, "pid")
-    expect_equal(run(list(method_new = method_new, size_new = 4)),
-      run(list(method_new = method_new, index_new = nodes)), tolerance = 1e-12)
+    expect_equal(run(list(method = "all", method_new = method_new, size_new = 4, ordering = "pid")),
+      run(list(method = "all", method_new = method_new, index_new = nodes)), tolerance = 1e-12)
   }
   expect_identical(run(list(method = "all", index_new = rev(seq_len(nrow(grid))), size_new = 1)), run(FALSE))
   for (name in c("index", "index_new")) {

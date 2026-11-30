@@ -81,47 +81,48 @@
 #'   data approximations, one for the observed data and one for the prediction
 #'   grid (\code{newdata}):
 #'   \itemize{
-#'     \item \code{method} and \code{size} act on the observed data exactly as
-#'       when \code{block} is \code{FALSE} (\code{method} takes \code{"all"} or
-#'       \code{"covariance"}); the default \code{method}
-#'       is \code{"covariance"} with \code{size} \code{4000}. This default
-#'       \code{size} is much larger than when \code{block} is \code{FALSE}
-#'       because block prediction averages covariances and explanatory
-#'       variables before prediction.
+#'     \item \code{method} selects observed rows using \code{"all"},
+#'       \code{"covariance"}, \code{"subset"}, or \code{"hybrid"}.
+#'       \code{"all"} keeps all observed rows, \code{"covariance"} keeps
+#'       \code{size} observed rows with the highest absolute average covariance,
+#'       \code{"subset"} keeps \code{size} observed rows spread by \code{ordering},
+#'       and \code{"hybrid"} keeps approximately \code{size/2} rows from
+#'       \code{"covariance"} and \code{size/2} rows from \code{"subset"}.
+#'       The default is \code{"subset"} with \code{size = 4000}.
 #'     \item \code{method_new} controls the big data prediction grid density.
-#'       \code{method_new = "basis"} (the default)
+#'       \code{method_new = "basis"}
 #'       approximates the block variance using a basis of
-#'       \code{size_new} well-spread grid nodes. \code{method_new = "subset"}
-#'       approximates the block mean and variance by subsampling \code{newdata}
-#'       so that its size is only \code{size_new}. The default \code{size_new}
-#'       is \code{4000}.
-#'     \item \code{ordering} chooses the \code{size_new} nodes from
-#'       \code{newdata} and takes the same values as the \code{ordering}
+#'       \code{size_new} grid rows spread by \code{ordering}. \code{method_new = "subset"}
+#'       approximates covariance by keeping only \code{size_new} grid rows spread by \code{ordering}.
+#'       The default is \code{"subset"} with \code{size_new = 4000}.
+#'     \item \code{ordering} controls how spread subsets are selected for
+#'       \code{method = "subset"}, \code{method = "hybrid"}, \code{method_new = "basis"},
+#'       and \code{method_new = "subset"}. It takes the same values as the \code{ordering}
 #'       \code{local} option of \code{\link{ssn_simulate}()}/\code{\link{conditional}()}
 #'       with \code{local = TRUE} (\code{"pid"}, \code{"maxmin"}, \code{"grts"},
 #'       \code{"random"}, \code{"none"}, \code{"middleout"},
 #'       \code{"outsidein"}, \code{"coordinate"}). The default is
-#'       \code{"pid"}.
+#'       \code{"grts"}.
 #'     \item \code{index} specifies the observed rows in \code{object$ssn.object$obs}
 #'       used for block prediction. When \code{index} is specified,
-#'       \code{size} is ignored.
+#'       \code{size} and \code{ordering} (for the observed data) are ignored.
 #'     \item \code{index_new} specifies the rows in \code{newdata}
 #'       (more specifically, \code{object$ssn.object$preds[[newdata]]})
 #'       used for block prediction. When \code{index_new} is specified,
-#'       \code{size_new} and \code{ordering} are ignored.
+#'       \code{size_new} and \code{ordering} (for the grid) are ignored.
 #'     \item \code{parallel} and \code{ncores} parallelize the
 #'       covariance-chunk calculations. Their defaults are the same as for
 #'       point prediction.
 #'     \item \code{chunk_size}: Maximum number of prediction rows per
-#'       covariance-construction chunk (default 1000). Relevant primarily
+#'       covariance-construction chunk (default 100 or 1000 based on observed data size). Relevant primarily
 #'       with prediction for large \code{newdata}.
 #'   }
 #'   When \code{local} is a list, at least one list element must be provided to
 #'   initialize default arguments for the other list elements.
 #'   If \code{local} is \code{TRUE}, defaults for \code{local} are chosen such
 #'   that \code{local} is transformed into
-#'   \code{list(method = "covariance", size = 4000, method_new = "basis",
-#'   size_new = 4000, ordering = "pid", chunk_size = 1000)}.
+#'   \code{list(method = "subset", size = 4000, method_new = "subset",
+#'   size_new = 4000, ordering = "grts")}.
 #' @param na.action Missing (\code{NA}) values in \code{newdata} will return an error and should
 #'   be removed before proceeding.
 #' @param ... Other arguments. Only used for models fit using \code{ssn_lmRF()}
@@ -421,7 +422,7 @@ get_pred <- function(newdata_list, se.fit, interval, formula, obdata, cov_matrix
 predict_block <- function(object, newdata, se.fit = FALSE, scale = NULL, df = Inf,
                           interval = c("none", "confidence", "prediction"), level = 0.95,
                           type = c("response", "terms", "weight"), local = NULL,
-                          terms = NULL, na.action = na.fail, ...) {
+                          terms = NULL, na.action = na.fail, ..., .block_keep = NULL) {
   interval <- match.arg(interval)
   type <- match.arg(type)
   if (identical(type, "weight")) {
@@ -433,11 +434,22 @@ predict_block <- function(object, newdata, se.fit = FALSE, scale = NULL, df = In
         !identical(type, "terms") && !identical(interval, "confidence")) {
       stop("local$index_new can only be used with a single prediction set.", call. = FALSE)
     }
+    if (!identical(type, "terms") && !identical(interval, "confidence") &&
+        any(vapply(newdata_name, function(name) NROW(object$ssn.object$preds[[name]]) > 0L, logical(1)))) {
+      observed_local <- if (is.null(local)) {
+        if (object$n > 10000) get_local_list_prediction_block(TRUE) else NULL
+      } else get_local_list_prediction_block(local)
+      if (!is.null(observed_local) && identical(observed_local$method, "subset") &&
+          is.null(observed_local[["index"]])) {
+        observed <- get_block_selection_data(object, object$ssn.object$obs)
+        .block_keep <- get_block_spread_index(observed_local$ordering, observed, observed_local$size)
+      }
+    }
     result <- lapply(newdata_name, function(name) {
       predict_block(
         object, name, se.fit = se.fit, scale = scale, df = df, interval = interval,
         level = level, type = type, local = local, terms = terms,
-        na.action = na.action, ...
+        na.action = na.action, ..., .block_keep = .block_keep
       )
     })
     names(result) <- newdata_name
@@ -446,33 +458,8 @@ predict_block <- function(object, newdata, se.fit = FALSE, scale = NULL, df = In
 
   grid <- object$ssn.object$preds[[newdata_name]]
   if (!NROW(grid)) return(NULL)
-  local_unset <- is.null(local)
-  if (local_unset) {
-    if (object$n > 10000 || NROW(grid) > 10000) {
-      local <- list(
-        method = if (object$n > 10000) "covariance" else "all",
-        size = 4000L, method_new = "basis",
-        size_new = if (NROW(grid) > 10000) 4000L else Inf,
-        ordering = "pid", chunk_size = 1000L, parallel = FALSE
-      )
-      message("Because the fitted sample size or block grid exceeds 10,000, we are using a computationally efficient block-prediction approximation. To compute the exact solution instead, rerun predict() with local = FALSE.")
-    } else {
-      local <- FALSE
-    }
-  }
-  local <- get_local_list_prediction_block(local)
-
   nm <- get_newdata_model_matrix(object, grid)
   grid_size <- NROW(grid)
-  use_default_nodes <- is.null(local[["index_new"]]) ||
-    identical(type, "terms") || identical(interval, "confidence")
-  nodes <- if (!use_default_nodes) {
-    NULL
-  } else if (local$size_new >= grid_size) {
-    seq_len(grid_size)
-  } else {
-    get_block_nodes(grid, local$size_new, local$ordering)
-  }
   x0 <- matrix(colMeans(nm$newdata_model), nrow = 1)
   colnames(x0) <- colnames(nm$newdata_model)
   offset_block <- if (is.null(nm$offset)) NULL else mean(nm$offset)
@@ -499,9 +486,43 @@ predict_block <- function(object, newdata, se.fit = FALSE, scale = NULL, df = In
     return(output)
   }
 
+  if (is.null(local)) {
+    approx_obs <- object$n > 10000
+    approx_pred <- grid_size > 10000
+    if (approx_obs || approx_pred) {
+      local <- list(method = if (approx_obs) "subset" else "all", size = 4000,
+        method_new = "subset", size_new = if (approx_pred) 4000L else Inf, ordering = "grts")
+      sides <- c(if (approx_obs) "the fitted model sample size",
+                 if (approx_pred) "the number of prediction locations in newdata")
+      message(sprintf(paste0("Because %s %s 10,000, we are using a computationally efficient ",
+        "approximation for the block prediction. To compute the exact solution instead, rerun ",
+        "predict() with local = FALSE. Be aware that local = FALSE may result in ",
+        "exceedingly long computational times."), paste(sides, collapse = " and "),
+        if (length(sides) > 1L) "each exceed" else "exceeds"))
+    } else local <- FALSE
+  }
+  local <- get_local_list_prediction_block(local)
+  if (!is.null(.block_keep)) .block_keep <- get_block_index(.block_keep, object$n, ".block_keep")
   keep <- get_block_index(local[["index"]], object$n, "index")
+  if (is.null(keep) && identical(local$method, "subset")) {
+    keep <- .block_keep
+    if (is.null(keep)) {
+      observed <- get_block_selection_data(object, object$ssn.object$obs)
+      keep <- get_block_spread_index(local$ordering, observed, local$size)
+    }
+  }
+  c0_kept <- !is.null(keep)
+  object_cross <- object
+  if (c0_kept) {
+    object_cross$ssn.object$obs <- object$ssn.object$obs[keep, , drop = FALSE]
+    object_cross$n <- length(keep)
+  }
   nodes_index <- get_block_index(local[["index_new"]], grid_size, "index_new")
-  if (!is.null(nodes_index)) nodes <- nodes_index
+  nodes <- nodes_index
+  if (is.null(nodes)) {
+    selection_grid <- get_block_selection_data(object, grid)
+    nodes <- get_block_spread_index(local$ordering, selection_grid, local$size_new, "index_new")
+  }
 
   subset_newdata <- identical(local$method_new, "subset") && length(nodes) < grid_size
   covariance_rows <- if (subset_newdata) nodes else seq_len(grid_size)
@@ -509,7 +530,7 @@ predict_block <- function(object, newdata, se.fit = FALSE, scale = NULL, df = In
   quantities <- get_block_quantities(
     object, newdata_name, c0_rows = covariance_rows, s0_rows = covariance_rows,
     nodes = nodes, chunk_size = local$chunk_size, compute_s0 = need_s0,
-    parallel = local$parallel, ncores = local$ncores
+    parallel = local$parallel, ncores = local$ncores, object_cross = object_cross
   )
   if (subset_newdata && need_s0) {
     params_object <- object$coefficients$params_object
@@ -530,11 +551,23 @@ predict_block <- function(object, newdata, se.fit = FALSE, scale = NULL, df = In
   } else {
     cov_index <- keep
     if (is.null(cov_index)) {
-      cov_index <- order(as.numeric(c0))[seq(from = object$n, to = max(1, object$n - local$size + 1L))]
+      if (identical(local$method, "hybrid")) {
+        if (object$n <= local$size) {
+          cov_index <- seq_len(object$n)
+        } else {
+          near <- order(abs(c0), decreasing = TRUE)[seq_len(floor(local$size / 2))]
+          rest <- setdiff(seq_len(object$n), near)
+          observed <- get_block_selection_data(object, object$ssn.object$obs[rest, , drop = FALSE])
+          spread <- get_block_spread_index(local$ordering, observed, local$size - length(near))
+          cov_index <- c(near, rest[spread])
+        }
+      } else {
+        cov_index <- order(abs(as.numeric(c0)))[seq(from = object$n, to = max(1, object$n - local$size + 1L))]
+      }
     }
     # exact row-subset covariance (no approximation; shared with the Vecchia code)
     covariance <- unname(conditional_vecchia_covariance(get_conditional_vecchia_covariance(object), cov_index))
-    c0 <- c0[cov_index]
+    if (!c0_kept) c0 <- c0[cov_index]
     Xmat <- Xmat[cov_index, , drop = FALSE]
     y <- y[cov_index]
   }

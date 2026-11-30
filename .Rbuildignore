@@ -18,4 +18,5 @@
 ^dev$
 ^AGENTS\.md$
 ^\.positai$
+^\.claude$
 ^src_deprecated$

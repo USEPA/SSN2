@@ -212,11 +212,22 @@ get_block_pred_covariance <- function(object, newdata_name, rows, columns) {
 #' @noRd
 get_block_quantities <- function(object, newdata_name, c0_rows, s0_rows, nodes,
                                  chunk_size, compute_s0 = TRUE,
-                                 parallel = FALSE, ncores = NULL) {
-  n_obs <- object$n
+                                 parallel = FALSE, ncores = NULL, object_cross = object) {
+  n_obs <- object_cross$n
+  if (is.null(chunk_size)) chunk_size <- if (n_obs > 50000L) 100L else 1000L
+  newdata <- object$ssn.object$preds[[newdata_name]]
+  randcov_names <- get_randcov_names(object$random)
+  random_xlev <- extend_randcov_xlev(object$random_xlev, newdata, randcov_names)
+  randcov_context <- get_randcov_context(object$coefficients$params_object$randcov,
+    object_cross$ssn.object$obs, newdata, xlev_list = random_xlev)
+  partition_xlev <- extend_partition_xlev(object$partition_factor, object$partition_xlev, newdata)
+  partition_context <- if (is.null(object$partition_factor)) NULL else
+    get_partition_context(object$partition_factor, object_cross$ssn.object$obs,
+      newdata, xlev = partition_xlev)
   c0_chunks <- get_prediction_chunks(c0_rows, chunk_size)
   c0_parts <- get_block_chunk_apply(c0_chunks, function(rows) {
-    colSums(get_block_obs_covariance(object, newdata_name, rows))
+    colSums(get_block_obs_covariance(object_cross, newdata_name, rows,
+      randcov_context = randcov_context, partition_context = partition_context))
   }, parallel = parallel, ncores = ncores)
   c0_sum <- Reduce(`+`, c0_parts, init = numeric(n_obs))
   c0 <- c0_sum / length(c0_rows)
@@ -255,12 +266,45 @@ get_block_quantities <- function(object, newdata_name, c0_rows, s0_rows, nodes,
 get_block_nodes <- function(newdata, size_new, ordering) {
   ordering <- get_decorrelate_ordering(ordering)
   n <- NROW(newdata)
-  size_new <- min(as.integer(size_new), n)
-  if (size_new == n) return(seq_len(n))
+  if (size_new >= n) return(seq_len(n))
+  size_new <- as.integer(size_new)
   if (identical(ordering, "none")) return(seq_len(size_new))
   if (identical(ordering, "random")) return(sample.int(n, size_new))
 
   ordered <- get_decorrelate_order(get_decorrelate_rows(newdata), ordering, newdata)
   if (!identical(ordering, "pid")) return(ordered[seq_len(size_new)])
   ordered[floor((seq_len(size_new) - 0.5) * n / size_new) + 1L]
+}
+
+has_spsurvey <- function() requireNamespace("spsurvey", quietly = TRUE)
+
+get_block_spread_index <- function(ordering, data, k, index_name = "index") {
+  n <- NROW(data)
+  if (k >= n) return(seq_len(n))
+  if (ordering == "grts") {
+    if (!has_spsurvey()) {
+      stop('Install the spsurvey package to use local$ordering = "grts" for block prediction, or set local$ordering (for example, "random"), local = FALSE, or local$', index_name, ".", call. = FALSE)
+    }
+    xy <- sf::st_coordinates(data)
+    frame <- sf::st_as_sf(data.frame(x = xy[, 1], y = xy[, 2], row = seq_len(n)), coords = c("x", "y"), crs = NA)
+    args <- list(frame, n_base = k, projcrs_check = FALSE)
+    if ("sp_balance" %in% names(formals(spsurvey::grts))) args$sp_balance <- FALSE
+    index <- do.call(spsurvey::grts, args)$sites_base$row
+    if (length(index) != k || anyNA(index) || anyDuplicated(index) ||
+        any(index < 1L | index > n | index != floor(index))) stop("GRTS did not return valid row positions.", call. = FALSE)
+    return(index)
+  }
+  get_block_nodes(data, k, ordering)
+}
+
+get_block_selection_data <- function(object, data) {
+  if (isTRUE(object$anisotropy)) {
+    params <- coef(object, type = "euclid")
+    coords <- sf::st_coordinates(data)
+    xy <- transform_anis(coords[, 1], coords[, 2], params[["rotate"]], params[["scale"]])
+    sf::st_geometry(data) <- sf::st_sfc(lapply(seq_len(nrow(data)), function(i) {
+      sf::st_point(c(xy$xcoord_val[i], xy$ycoord_val[i]))
+    }))
+  }
+  data
 }

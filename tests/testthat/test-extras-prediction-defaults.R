@@ -23,10 +23,9 @@ test_that("point and block prediction use separate neighborhood defaults", {
   expect_equal(block$size_new, Inf)
 })
 
-test_that("block prediction defaults to PID and accepts shared orderings", {
-  for (local in list(TRUE, FALSE, list(size = 20), list(ordering = "pid"),
-                    list(ordering = NULL))) {
-    expect_identical(SSN2:::get_local_list_prediction_block(local)$ordering, "pid")
+test_that("block prediction defaults to GRTS and accepts shared orderings", {
+  for (local in list(TRUE, FALSE, list(size = 20), list(ordering = NULL))) {
+    expect_identical(SSN2:::get_local_list_prediction_block(local)$ordering, "grts")
   }
   for (ordering in c("pid", "none", "random", "maxmin", "middleout",
                      "outsidein", "coordinate", "grts")) {
