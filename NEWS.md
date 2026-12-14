@@ -2,11 +2,13 @@
 
 ## Major Updates
 
+* Changed the default for `range_constrain` in `ssn_lm()` and `ssn_glm()` to `TRUE`, which bounds effective ranges at 12 times the diagonal of the observed data's bounding box.
 * Added big data support for conditional simulation (`conditional()`) via the `local` argument.
 * Added support for simulating large spatial data on stream networks (`ssn_simulate()` and the helper functions `ssn_rnorm()`, `ssn_rbinom()`, `ssn_rbeta()`, `ssn_rpois()`, `ssn_rnbinom()`, `ssn_rgamma()`, and `ssn_rinvgauss()`) via the `local` argument.
 
 ## Minor Updates
 
+* Initial range parameter values are now functions of the effective range instead of the range (which varies by `tailup_type`, `taildown_type`, and `euclid_type`).
 * Added support for `"subset"` and `"hybrid"` values to the `method` element of `local` when `predict(object, newdata, block = TRUE, local, ...)`. Block prediction with `local` now defaults to `local$method = "subset"` and `local$method_new = "subset"` with `local$ordering = "grts"`.
 * Added a `fit_correct` argument to `predict()`, `augment()`, `loocv()`, `kcv()`, and `conditional()` for `ssn_glm()` models, which applies Laplace mean corrections to predictions and conditional simulations (on both the link and response scale).
 * Added support for `index` and `index_new` elements to the `local` list when `predict(object, newdata, block = TRUE, ...)`. `index` and `index_new` indicate which elements of `object` and `newdata`, respectively, are used for block prediction.

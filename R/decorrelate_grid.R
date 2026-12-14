@@ -184,22 +184,10 @@ get_decorrelate_grid <- function(formula, ssn.object, initial_object, additive,
     stream = pmax(c(0.25, 0.75) * tail_max, .Machine$double.eps),
     euclid = pmax(c(0.25, 0.75) * euclid_max, .Machine$double.eps)
   )
-  tail_range <- function(component, constructor) {
-    type <- types[[component]]
-    if (type == "none") return(Inf)
-    get_cov_initial_range(constructor(type, de = 1, range = 1), distance_anchors$stream)
-  }
-  euclid_range <- Inf
-  if (types[["euclid"]] != "none") {
-    # Match fitting starts even though jbessel's inverse-distance scale is dimensionally inverted.
-    euclid_range <- get_cov_initial_range(
-      initial_object$euclid_initial, distance_anchors$euclid
-    )
-  }
   ranges <- list(
-    tailup_range = tail_range("tailup", tailup_params),
-    taildown_range = tail_range("taildown", taildown_params),
-    euclid_range = euclid_range
+    tailup_range = if (types[["tailup"]] == "none") Inf else distance_anchors$stream,
+    taildown_range = if (types[["taildown"]] == "none") Inf else distance_anchors$stream,
+    euclid_range = if (types[["euclid"]] == "none") Inf else distance_anchors$euclid
   )
   shape_grid <- if (dense_grid) do.call(expand.grid, ranges) else as.data.frame(ranges)
   shape_grid$.short_range <- Reduce(`&`, lapply(shape_grid, function(x) x == min(x)))
@@ -208,6 +196,21 @@ get_decorrelate_grid <- function(formula, ssn.object, initial_object, additive,
     supplied_extra <- initial_object$euclid_initial$initial[["extra"]]
     if (!is.na(supplied_extra)) extra <- supplied_extra
     shape_grid <- merge(shape_grid, data.frame(euclid_extra = extra), by = NULL)
+  }
+  for (component in c("tailup", "taildown", "euclid")) {
+    anchor <- if (component == "euclid") euclid_max else tail_max
+    type <- types[[component]]
+    if (anchor != 0 && type != "none") {
+      column <- paste0(component, "_range")
+      extra <- if (component == "euclid" && "euclid_extra" %in% names(shape_grid)) {
+        shape_grid$euclid_extra
+      } else {
+        rep(NA_real_, nrow(shape_grid))
+      }
+      shape_grid[[column]] <- mapply(function(er, shape) {
+        range_from_effective_range(component, type, er, shape)
+      }, shape_grid[[column]], extra)
+    }
   }
   if (anisotropy && types[["euclid"]] != "none") {
     rotate <- if (dense_grid) c(0, 45, 90, 135) * pi / 180 else c(0, pi / 2)

@@ -175,7 +175,7 @@ test_that("Euclidean extra transforms and spmodel range starts are family aware"
       nugget_initial = list(initial = c(nugget = 1), is_known = c(nugget = TRUE))
     )
     transformed <- SSN2:::orig2optim_ssn_components(initial)
-    restored <- SSN2:::optim2orig_ssn_components(transformed$value, type)
+    restored <- SSN2:::optim2orig_ssn_components(transformed$value, c(euclid = paste0("euclid_", type)))
     expect_equal(restored[["euclid_extra"]], 1)
   }
 
@@ -184,13 +184,13 @@ test_that("Euclidean extra transforms and spmodel range starts are family aware"
     euclid_initial("pexponential"), ranges, euclid_max = 100
   )
   expect_equal(unique(starts$extra), c(0.4, 1.6))
-  expect_equal(starts$range[[1]], 25 / 3)
+  expect_equal(starts$range, ranges)
 
   fixed_starts <- SSN2:::get_euclid_start_values(
     euclid_initial("pexponential", extra = 1), ranges, euclid_max = 100
   )
   expect_equal(unique(fixed_starts$extra), 1)
-  expect_equal(fixed_starts$range[[1]], 25 / 3)
+  expect_equal(fixed_starts$range, ranges)
 })
 
 test_that("added Euclidean families work through fitted covariance requests", {
@@ -333,6 +333,7 @@ test_that("decorrelation shares stream distance anchors and separates Euclidean 
   )
   values <- tidy(given)
   expect_true(all(values$euclid_extra == 1.3))
-  expect_equal(sort(unique(3 * values$euclid_range)), c(0.25, 0.75) * euclid_max)
+  expect_equal(sort(unique(effective_range_from_range("euclid", "pexponential",
+    values$euclid_range, values$euclid_extra))), c(0.25, 0.75) * euclid_max)
 })
 

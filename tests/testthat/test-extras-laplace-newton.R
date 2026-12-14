@@ -472,7 +472,7 @@ v0.4.0_data <- function(n = 36L) {
   d$bernoulli <- rbinom(n, 1, pr)
   d$Gamma <- rgamma(n, shape = 4, rate = 4 / mu)
   d$inverse.gaussian <- mu * exp(rnorm(n, sd = .25))
-  d$beta <- .2 + .6 * pr
+  d$beta <- withr::with_seed(3, rbeta(n, 30 * pr, 30 * (1 - pr)))
   for (nm in names(d)) s$obs[[nm]] <- d[[nm]]
   s$preds$newton$x <- c(-.5, .2, .8)
   s$preds$newton$off <- c(.1, -.3, .2)

@@ -22,13 +22,13 @@ test_that("generics work ssn_glm point data", {
 
   # AIC
   expect_vector(AIC(ssn_mod1))
-  expect_equal(AIC(ssn_mod1), 98.979, tolerance = 0.01)
+  expect_equal(AIC(ssn_mod1), 100.4317, tolerance = 0.01)
   expect_s3_class(AIC(ssn_mod1, ssn_mod2), "data.frame")
   expect_equal(AIC(ssn_mod1, ssn_mod2)$AIC, c(98.979, 99.162), tolerance = 0.01)
 
   # AICc
   expect_vector(AICc(ssn_mod1))
-  expect_equal(AICc(ssn_mod1), 102.979, tolerance = 0.01)
+  expect_equal(AICc(ssn_mod1), 104.4317, tolerance = 0.01)
   expect_s3_class(AICc(ssn_mod1, ssn_mod2), "data.frame")
   expect_equal(AICc(ssn_mod1, ssn_mod2)$AIC, c(102.979, 100.162), tolerance = 0.01)
 
@@ -37,12 +37,12 @@ test_that("generics work ssn_glm point data", {
   expect_s3_class(anova1, "data.frame")
   expect_s3_class(anova1, "anova.ssn_glm")
   expect_s3_class(tidy(anova1), "data.frame")
-  expect_equal(tidy(anova1)$statistic, c(43.53, 23.22), tolerance = 0.01)
+  expect_equal(tidy(anova1)$statistic, c(47.16609, 20.96866), tolerance = 0.01)
   anova12 <- anova(ssn_mod1, ssn_mod2)
   expect_s3_class(anova12, "data.frame")
   expect_s3_class(anova12, "anova.ssn_glm")
   expect_s3_class(tidy(anova12), "data.frame")
-  expect_equal(tidy(anova12)$statistic, 8.17, tolerance = 0.01)
+  expect_equal(tidy(anova12)$statistic, 6.730449, tolerance = 0.01)
 
   # augment
   aug_ssn_mod1 <- augment(ssn_mod1)
@@ -61,7 +61,7 @@ test_that("generics work ssn_glm point data", {
 
   # BIC
   expect_vector(BIC(ssn_mod1))
-  expect_equal(BIC(ssn_mod1), 113.432, tolerance = 0.01)
+  expect_equal(BIC(ssn_mod1), 114.885, tolerance = 0.01)
   expect_s3_class(BIC(ssn_mod1, ssn_mod2), "data.frame")
   expect_equal(BIC(ssn_mod1, ssn_mod2)$BIC, c(113.432, 106.389), tolerance = 0.01)
 
@@ -69,32 +69,32 @@ test_that("generics work ssn_glm point data", {
   expect_vector(coef(ssn_mod1))
   expect_equal(coef(ssn_mod1), c("(Intercept)" = 7.379, "ELEV_DEM" = -0.002), tolerance = 0.01)
   expect_s3_class(coef(ssn_mod1, type = "tailup"), "tailup_exponential")
-  expect_equal(unclass(coef(ssn_mod1, type = "tailup")), c("de" = 1.024e-02, "range" = 1.294e09), tolerance = 0.01)
+  expect_equal(unclass(coef(ssn_mod1, type = "tailup")), c(de = 0.009219135, range = 118744.6), tolerance = 0.01)
   expect_s3_class(coef(ssn_mod1, type = "taildown"), "taildown_exponential")
-  expect_equal(unclass(coef(ssn_mod1, type = "taildown")), c("de" = 1.464e-02, "range" = 7.413e04), tolerance = 0.01)
+  expect_equal(unclass(coef(ssn_mod1, type = "taildown")), c(de = 0.01325094, range = 76690.5), tolerance = 0.01)
   expect_s3_class(coef(ssn_mod1, type = "euclid"), "euclid_exponential")
-  expect_equal(unclass(coef(ssn_mod1, type = "euclid")), c("de" = 1.959e-01, "range" = 2.123e10, "rotate" = 0, "scale" = 1), tolerance = 0.01)
+  expect_equal(unclass(coef(ssn_mod1, type = "euclid")), c(de = 4.780669e-19, range = 118891.7, rotate = 0, scale = 1), tolerance = 0.01)
   expect_type(coef(ssn_mod1, type = "ssn"), "list")
   expect_null(coef(ssn_mod1, type = "randcov"))
   expect_vector(coef(ssn_mod1, type = "dispersion"))
   expect_s3_class(coef(ssn_mod1, type = "dispersion"), "Gamma")
-  expect_equal(unclass(coef(ssn_mod1, type = "dispersion")), c("dispersion" = 1.073e11), tolerance = 0.01)
+  expect_equal(unclass(coef(ssn_mod1, type = "dispersion")), c(dispersion = 1.541974e+13), tolerance = 0.01)
   expect_error(coef(ssn_mod1, type = "error"), 'Invalid type argument. The type argument must be "fixed", "ssn", "tailup",  "taildown",  "euclid",  "nugget", "dispersion", or "randcov".')
 
   # coefficients alias
   expect_vector(coefficients(ssn_mod1))
   expect_equal(coefficients(ssn_mod1), c("(Intercept)" = 7.379, "ELEV_DEM" = -0.002), tolerance = 0.01)
   expect_s3_class(coefficients(ssn_mod1, type = "tailup"), "tailup_exponential")
-  expect_equal(unclass(coefficients(ssn_mod1, type = "tailup")), c("de" = 1.024e-02, "range" = 1.294e09), tolerance = 0.01)
+  expect_equal(unclass(coefficients(ssn_mod1, type = "tailup")), c(de = 0.009219135, range = 118744.6), tolerance = 0.01)
   expect_s3_class(coefficients(ssn_mod1, type = "taildown"), "taildown_exponential")
-  expect_equal(unclass(coefficients(ssn_mod1, type = "taildown")), c("de" = 1.464e-02, "range" = 7.413e04), tolerance = 0.01)
+  expect_equal(unclass(coefficients(ssn_mod1, type = "taildown")), c(de = 0.01325094, range = 76690.5), tolerance = 0.01)
   expect_s3_class(coefficients(ssn_mod1, type = "euclid"), "euclid_exponential")
-  expect_equal(unclass(coefficients(ssn_mod1, type = "euclid")), c("de" = 1.959e-01, "range" = 2.123e10, "rotate" = 0, "scale" = 1), tolerance = 0.01)
+  expect_equal(unclass(coefficients(ssn_mod1, type = "euclid")), c(de = 4.780669e-19, range = 118891.7, rotate = 0, scale = 1), tolerance = 0.01)
   expect_type(coefficients(ssn_mod1, type = "ssn"), "list")
   expect_null(coefficients(ssn_mod1, type = "randcov"))
   expect_vector(coefficients(ssn_mod1, type = "dispersion"))
   expect_s3_class(coefficients(ssn_mod1, type = "dispersion"), "Gamma")
-  expect_equal(unclass(coefficients(ssn_mod1, type = "dispersion")), c("dispersion" = 1.073e11), tolerance = 0.01)
+  expect_equal(unclass(coefficients(ssn_mod1, type = "dispersion")), c(dispersion = 1.541974e+13), tolerance = 0.01)
   expect_error(coefficients(ssn_mod1, type = "error"), 'Invalid type argument. The type argument must be "fixed", "ssn", "tailup",  "taildown",  "euclid",  "nugget", "dispersion", or "randcov".')
 
   # confint
@@ -120,9 +120,9 @@ test_that("generics work ssn_glm point data", {
   expect_vector(fitted(ssn_mod1))
   expect_equal(fitted(ssn_mod1)[1], c("1" = 14.918), tolerance = 0.01)
   expect_vector(fitted(ssn_mod1, type = "tailup"))
-  expect_equal(fitted(ssn_mod1, type = "tailup")[1], c("1" = -0.01077), tolerance = 0.01)
+  expect_equal(fitted(ssn_mod1, type = "tailup")[1], c("1" = -0.008250218), tolerance = 0.01)
   expect_vector(fitted(ssn_mod1, type = "taildown"))
-  expect_equal(fitted(ssn_mod1, type = "taildown")[1], c("1" = 0.061), tolerance = 0.01)
+  expect_equal(fitted(ssn_mod1, type = "taildown")[1], c("1" = 0.060186), tolerance = 0.01)
   expect_vector(fitted(ssn_mod1, type = "euclid"))
   expect_equal(fitted(ssn_mod1, type = "euclid")[1], c("1" = 3.574e-09), tolerance = 0.01)
   expect_null(fitted(ssn_mod1, type = "randcov"))
@@ -132,9 +132,9 @@ test_that("generics work ssn_glm point data", {
   expect_vector(fitted.values(ssn_mod1))
   expect_equal(fitted.values(ssn_mod1)[1], c("1" = 14.918), tolerance = 0.01)
   expect_vector(fitted.values(ssn_mod1, type = "tailup"))
-  expect_equal(fitted.values(ssn_mod1, type = "tailup")[1], c("1" = -0.01077), tolerance = 0.01)
+  expect_equal(fitted.values(ssn_mod1, type = "tailup")[1], c("1" = -0.008250218), tolerance = 0.01)
   expect_vector(fitted.values(ssn_mod1, type = "taildown"))
-  expect_equal(fitted.values(ssn_mod1, type = "taildown")[1], c("1" = 0.061), tolerance = 0.01)
+  expect_equal(fitted.values(ssn_mod1, type = "taildown")[1], c("1" = 0.060186), tolerance = 0.01)
   expect_vector(fitted.values(ssn_mod1, type = "euclid"))
   expect_equal(fitted.values(ssn_mod1, type = "euclid")[1], c("1" = 3.574e-09), tolerance = 0.01)
   expect_null(fitted.values(ssn_mod1, type = "randcov"))
@@ -179,7 +179,7 @@ test_that("generics work ssn_glm point data", {
 
   # logLik
   expect_vector(as.numeric(logLik(ssn_mod1)))
-  expect_equal(as.numeric(logLik(ssn_mod1)), -41.490, tolerance = 0.01)
+  expect_equal(as.numeric(logLik(ssn_mod1)), -42.21584, tolerance = 0.01)
 
   # loocv
   loocv_ssn_mod1 <- loocv(ssn_mod1, fit_correct = FALSE)
@@ -188,9 +188,9 @@ test_that("generics work ssn_glm point data", {
   expect_equal(loocv_ssn_mod1$MSPE, 0.2457, tolerance = 0.01)
   expect_identical(names(loocv(ssn_mod1, cv_predict = TRUE, se.fit = TRUE)), c("stats", "cv_predict", "se.fit"))
   expect_equal(loocv(ssn_mod1, cv_predict = TRUE, se.fit = TRUE, fit_correct = FALSE)$cv_predict[1], 2.695, tolerance = 0.01)
-  expect_equal(loocv(ssn_mod1, cv_predict = TRUE, se.fit = TRUE)$se.fit[1], 0.02816, tolerance = 0.01)
+  expect_equal(loocv(ssn_mod1, cv_predict = TRUE, se.fit = TRUE)$se.fit[1], 0.03000727, tolerance = 0.01)
   expect_equal(loocv(ssn_mod1, cv_predict = TRUE, se.fit = TRUE, type = "response", fit_correct = FALSE)$cv_predict[1], exp(2.695), tolerance = 0.01)
-  expect_equal(loocv(ssn_mod1, cv_predict = TRUE, se.fit = TRUE, type = "response")$se.fit[1], 0.02816, tolerance = 0.01) # still on link scale
+  expect_equal(loocv(ssn_mod1, cv_predict = TRUE, se.fit = TRUE, type = "response")$se.fit[1], 0.03000727, tolerance = 0.01) # still on link scale
 
   # model.frame
   expect_equal(dim(model.frame(ssn_mod1)), c(45, 2))
@@ -235,11 +235,11 @@ test_that("generics work ssn_glm point data", {
     tolerance = 0.01
   )
   expect_equal(predict(ssn_mod1, newdata = "pred1km", interval = "confidence", fit_correct = FALSE)[1, ],
-    c("fit" = 2.635, "lwr" = 1.735, "upr" = 3.535),
+    c(fit = 2.632693, lwr = 2.464857, upr = 2.80053),
     tolerance = 0.01
   )
   expect_equal(predict(ssn_mod1, newdata = "pred1km", type = "response", interval = "confidence", fit_correct = FALSE)[1, ],
-    c("fit" = 13.944, "lwr" = 5.754, "upr" = 33.791),
+    c(fit = 13.91119, lwr = 11.7618, upr = 16.45337),
     tolerance = 0.01
   )
   expect_error(predict(ssn_mod1, newdata = "pred1km", interval = "error"))
@@ -251,7 +251,7 @@ test_that("generics work ssn_glm point data", {
 
   # pseudoR2
   expect_vector(pseudoR2(ssn_mod1))
-  expect_equal(pseudoR2(ssn_mod1), 0.0211, tolerance = 0.01)
+  expect_equal(pseudoR2(ssn_mod1), 0, tolerance = 0.01)
 
   # residuals
   expect_vector(residuals(ssn_mod1))
@@ -306,11 +306,11 @@ test_that("generics work ssn_glm point data", {
   # varcomp
   expect_s3_class(varcomp(ssn_mod1), "data.frame")
   expect_equal(dim(varcomp(ssn_mod1)), c(5, 2))
-  expect_equal(varcomp(ssn_mod1)$proportion, c(0.0211, 0.0453, 0.0654, 0.8678, 4.43e-04), tolerance = 0.01)
+  expect_equal(varcomp(ssn_mod1)$proportion, c(0, 0.4084672, 0.5871021, 2.118145e-17, 0.004430646), tolerance = 0.01)
 
   # vcov
   expect_equal(dim(vcov(ssn_mod1)), c(2, 2))
-  expect_equal(diag(vcov(ssn_mod1)), c("(Intercept)" = 1.275, "ELEV_DEM" = 2.617e-07), tolerance = 0.01)
+  expect_equal(diag(vcov(ssn_mod1)), c("(Intercept)" = 1.172508, ELEV_DEM = 2.882467e-07), tolerance = 0.01)
   expect_equal(dim(vcov(ssn_mod1, var_correct = FALSE)), c(2, 2))
-  expect_equal(diag(vcov(ssn_mod1, var_correct = FALSE)), c("(Intercept)" = 1.275, "ELEV_DEM" = 2.617e-07), tolerance = 0.01)
+  expect_equal(diag(vcov(ssn_mod1, var_correct = FALSE)), c("(Intercept)" = 1.172508, ELEV_DEM = 2.882467e-07), tolerance = 0.01)
 })

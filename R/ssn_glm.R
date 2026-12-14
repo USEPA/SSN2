@@ -303,7 +303,7 @@ ssn_glm <- function(formula, ssn.object, family,
   if (missing(randcov_initial)) randcov_initial <- NULL
   if (missing(partition_factor)) partition_factor <- NULL
   if (missing(local)) local <- NULL
-  if (missing(range_constrain)) range_constrain <- FALSE
+  if (missing(range_constrain)) range_constrain <- TRUE
 
   # fix family
   if (missing(family)) {

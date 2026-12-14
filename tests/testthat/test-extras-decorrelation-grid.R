@@ -143,7 +143,7 @@ test_that("large decorrelation grids use observed geometry for stream ranges", {
   }
 })
 
-test_that("decorrelation and fitting share fixed range divisors across covariance families", {
+test_that("decorrelation and fitting share effective range conversions", {
   testthat::local_mocked_bindings(
     get_effective_range = function(...) stop("Unexpected effective-range calculation")
   )
@@ -156,20 +156,27 @@ test_that("decorrelation and fitting share fixed range divisors across covarianc
                   nugget_initial = nugget_initial("nugget"))
   distances <- get_dist_object(mf04p, initial, "afvArea", FALSE)
   tail_max <- max(distances$hydro_mat * distances$mask_mat)
-  stream_divisors <- c(linear = 1, spherical = 1, exponential = 3, mariah = 1, epa = 1, gaussian = 1)
-  euclid_divisors <- c(exponential = 3, gaussian = sqrt(3), spherical = 1, circular = 1,
-                      cubic = 1, pentaspherical = 1, wave = 1, jbessel = 1, gravity = 1,
-                      rquad = 1, magnetic = 1, matern = 3, cauchy = 1, pexponential = 3)
+  stream_types <- c("linear", "spherical", "exponential", "mariah", "epa", "gaussian")
+  euclid_types <- c("exponential", "gaussian", "spherical", "circular", "cubic",
+                    "pentaspherical", "wave", "jbessel", "gravity", "rquad", "magnetic",
+                    "matern", "cauchy", "pexponential")
   for (component in c("tailup", "taildown", "euclid")) {
-    divisors <- if (component == "euclid") euclid_divisors else stream_divisors
+    types <- if (component == "euclid") euclid_types else stream_types
     anchors <- c(0.25, 0.75) * if (component == "euclid") euclid_max else tail_max
     constructor <- get(paste0(component, "_params"), envir = asNamespace("SSN2"))
-    for (type in names(divisors)) {
+    for (type in types) {
       params_args <- list(type, de = 1, range = 1)
-      if (component == "euclid" && euclid_has_extra(type)) params_args$extra <- 1
+      has_extra <- component == "euclid" && euclid_has_extra(type)
+      if (has_extra) params_args$extra <- 1
       params <- do.call(constructor, params_args)
-      expected <- anchors / unname(divisors[[type]])
-      expect_equal(get_cov_initial_range(params, anchors), expected)
+      if (has_extra) {
+        range <- range_from_effective_range(component, type, anchors, extra = 1)
+        expect_equal(effective_range_from_range(component, type, range, extra = 1),
+                     if (type == "matern") 3 * range else anchors)
+      } else {
+        expected <- range_from_effective_range(component, type, anchors)
+        expect_equal(get_cov_initial_range(params, anchors), expected)
+      }
       args <- list(formula = Summer_mn ~ ELEV_DEM, ssn.object = mf04p,
                    tailup_type = "none", taildown_type = "none", euclid_type = "none",
                    additive = "afvArea")
@@ -178,13 +185,15 @@ test_that("decorrelation and fitting share fixed range divisors across covarianc
         args$dense_grid <- dense
         expect_no_warning(grid <- do.call(ssn_decorrelate_grid, args))
         grid <- grid[grid[[paste0(component, "_type")]] == type, ]
-        expect_equal(sort(unique(grid[[paste0(component, "_range")]])), expected)
-        if (component == "euclid" && euclid_has_extra(type)) {
+        if (has_extra) {
           extras <- switch(type, matern = c(1, 4), cauchy = c(0.5, 2), pexponential = c(0.4, 1.6))
           expect_equal(sort(unique(grid$euclid_extra)), extras)
           for (extra in extras) {
+            expected <- range_from_effective_range(component, type, anchors, extra = extra)
             expect_equal(sort(unique(grid$euclid_range[grid$euclid_extra == extra])), expected)
           }
+        } else {
+          expect_equal(sort(unique(grid[[paste0(component, "_range")]])), sort(expected))
         }
       }
     }

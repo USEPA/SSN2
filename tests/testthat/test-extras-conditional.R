@@ -97,7 +97,10 @@ test_that("conditional() Gaussian exact conditional simulation works", {
   fit_new_level$ssn.object$preds$CapeHorn <- preds_new_level
   randcov_param <- coef(fit_new_level, type = "randcov")
   Sigma22_new <- covmatrix(fit_new_level, "CapeHorn", cov_type = "pred.pred")
-  expect_equal(as.numeric(Sigma22_new[1, 2] - Sigma22_new[1, 4]), as.numeric(randcov_param), tolerance = 1e-6)
+  fit_spatial <- fit_new_level
+  fit_spatial$coefficients$params_object$randcov[] <- 0
+  Sigma22_spatial <- covmatrix(fit_spatial, "CapeHorn", cov_type = "pred.pred")
+  expect_equal(as.numeric(Sigma22_new[1, 2] - Sigma22_spatial[1, 2]), as.numeric(randcov_param), tolerance = 1e-6)
   draws_new_level <- conditional(fit_new_level, "CapeHorn", samples = 20)
   expect_equal(dim(draws_new_level), c(n_pred, 20))
 })

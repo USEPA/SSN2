@@ -126,35 +126,36 @@ summary(ssn_mod)
 ```
 
 ```
-#> 
+#>
 #> Call:
-#> ssn_lm(formula = Summer_mn ~ ELEV_DEM + AREAWTMAP, ssn.object = mf04p, 
-#>     tailup_type = "exponential", taildown_type = "spherical", 
+#> ssn_lm(formula = Summer_mn ~ ELEV_DEM + AREAWTMAP, ssn.object = mf04p,
+#>     tailup_type = "exponential", taildown_type = "spherical",
 #>     euclid_type = "gaussian", additive = "afvArea")
-#> 
+#>
 #> Residuals:
-#>     Min      1Q  Median      3Q     Max 
-#> -3.6393 -2.0646 -0.5952  0.2143  0.7497 
-#> 
+#>     Min      1Q  Median      3Q     Max
+#> -2.6956 -1.2231  0.2419  1.0316  1.5541
+#>
 #> Coefficients (fixed):
-#>              Estimate Std. Error z value Pr(>|z|)    
-#> (Intercept) 76.195041   7.871574   9.680  < 2e-16 ***
-#> ELEV_DEM    -0.026905   0.003646  -7.379  1.6e-13 ***
-#> AREAWTMAP   -0.009099   0.004461  -2.040   0.0414 *  
+#>              Estimate Std. Error        df t value Pr(>|t|)
+#> (Intercept) 75.881415  13.048405  0.784734   5.815  0.15513
+#> ELEV_DEM    -0.027387   0.006056  9.142751  -4.522  0.00139 **
+#> AREAWTMAP   -0.008665   0.003993 22.244165  -2.170  0.04094 *
 #> ---
 #> Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
-#> 
-#> Pseudo R-squared: 0.6124
-#> 
+#>
+#> Pseudo R-squared: 0.4054
+#>
 #> Coefficients (covariance):
 #>               Effect     Parameter   Estimate
-#>   tailup exponential  de (parsill)  3.800e+00
-#>   tailup exponential         range  4.194e+06
-#>   taildown spherical  de (parsill)  4.480e-01
-#>   taildown spherical         range  1.647e+05
-#>      euclid gaussian  de (parsill)  1.509e-02
-#>      euclid gaussian         range  4.496e+03
-#> 
+#>   tailup exponential  de (parsill)  1.250e+00
+#>   tailup exponential         range  1.188e+05
+#>   taildown spherical  de (parsill)  2.576e+00
+#>   taildown spherical         range  3.374e+05
+#>      euclid gaussian  de (parsill)  1.516e+01
+#>      euclid gaussian         range  9.981e+04
+#>               nugget        nugget  1.862e-02
+#>
 ```
 
 We tidy, glance at, and augment (with diagnostics) the fitted model by running
@@ -164,12 +165,12 @@ tidy(ssn_mod, conf.int = TRUE)
 ```
 
 ```
-#> # A tibble: 3 × 7
-#>   term        estimate std.error statistic  p.value conf.low conf.high
-#>   <chr>          <dbl>     <dbl>     <dbl>    <dbl>    <dbl>     <dbl>
-#> 1 (Intercept) 76.2       7.87         9.68 0         60.8    91.6     
-#> 2 AREAWTMAP   -0.00910   0.00446     -2.04 4.14e- 2  -0.0178 -0.000356
-#> 3 ELEV_DEM    -0.0269    0.00365     -7.38 1.60e-13  -0.0341 -0.0198
+#> # A tibble: 3 x 8
+#>   term        estimate std.error     df statistic p.value  conf.low  conf.high
+#>   <chr>          <dbl>     <dbl>  <dbl>     <dbl>   <dbl>     <dbl>      <dbl>
+#> 1 (Intercept) 75.9      13.0      0.785      5.82 0.155   -248.     399.
+#> 2 ELEV_DEM    -0.0274    0.00606  9.14      -4.52 0.00139   -0.0411  -0.0137
+#> 3 AREAWTMAP   -0.00866   0.00399 22.2       -2.17 0.0409    -0.0169  -0.000390
 ```
 
 ```r
@@ -177,10 +178,10 @@ glance(ssn_mod)
 ```
 
 ```
-#> # A tibble: 1 × 9
-#>       n     p  npar value   AIC  AICc logLik deviance pseudo.r.squared
-#>   <int> <dbl> <int> <dbl> <dbl> <dbl>  <dbl>    <dbl>            <dbl>
-#> 1    45     3     7  59.3  73.3  76.3  -29.6     41.9            0.612
+#> # A tibble: 1 x 10
+#>       n     p  npar value   AIC  AICc   BIC logLik deviance pseudo.r.squared
+#>   <int> <dbl> <int> <dbl> <dbl> <dbl> <dbl>  <dbl>    <dbl>            <dbl>
+#> 1    45     3     7  77.2  91.2  94.2  104.  -38.6     42.0            0.405
 ```
 
 ```r
@@ -191,19 +192,18 @@ head(augment(ssn_mod))
 #> Simple feature collection with 6 features and 9 fields
 #> Geometry type: POINT
 #> Dimension:     XY
-#> Bounding box:  xmin: -1515032 ymin: 2529461 xmax: -1512690 ymax: 2531883
-#> Projected CRS: USA_Contiguous_Albers_Equal_Area_Conic_USGS_version
-#> # A tibble: 6 × 10
-#>   Summer_mn ELEV_DEM AREAWTMAP .fitted .resid   .hat  .cooksd .std.resid pid  
-#>       <dbl>    <int>     <dbl>   <dbl>  <dbl>  <dbl>    <dbl>      <dbl> <chr>
-#> 1     11.4      1977      940.    14.4  -3.07 0.0915 0.0962       -1.78  1    
-#> 2     10.7      1984     1087.    12.9  -2.20 0.114  0.00471      -0.352 2    
-#> 3     10.4      1993     1087.    12.7  -2.25 0.0372 0.00724      -0.764 3    
-#> 4     10.1      2007     1087.    12.3  -2.18 0.0251 0.00153      -0.427 4    
-#> 5     10.1      2009     1087.    12.3  -2.13 0.0374 0.000583     -0.216 5    
-#> 6      9.81     2012     1109.    12.0  -2.16 0.0602 0.0150       -0.863 6    
-#> # ℹ 1 more variable: geometry <POINT [m]>
-
+#> Bounding box:  xmin: -1528485 ymin: 927846.1 xmax: -1519790 ymax: 930808.7
+#> Projected CRS: USA_Contiguous_Albers_Equal_Area_Conic
+#> # A tibble: 6 x 10
+#>   Summer_mn ELEV_DEM AREAWTMAP .fitted .resid   .hat    .cooksd .std.resid pid
+#>       <dbl>    <int>     <dbl>   <dbl>  <dbl>  <dbl>      <dbl>      <dbl> <chr>
+#> 1      14.9     1947     1001.    13.9  1.03  0.0499 0.00349        0.446  1
+#> 2      14.7     1952     1001.    13.8  0.968 0.0368 0.00000153    -0.0110 2
+#> 3      14.6     1958     1001.    13.6  1.02  0.0550 0.00131        0.260  3
+#> 4      15.2     1923     1007.    14.5  0.725 0.125  0.0615         1.14   4
+#> 5      14.5     1932     1007.    14.2  0.242 0.0225 0.0213        -1.67   5
+#> 6      15.3     1940     1009.    14.0  1.29  0.0237 0.00412        0.713  6
+#> # i 1 more variable: geometry <POINT [m]>
 ```
 
 We make predictions at the prediction sites (`pred1km`) by running `predict()` (or `augment()`:
@@ -215,12 +215,12 @@ head(preds)
 
 ```
 #>        fit      lwr      upr
-#> 1 14.64383 14.27138 15.01627
-#> 2 15.00608 14.65017 15.36198
-#> 3 14.79235 14.27414 15.31057
-#> 4 14.96884 14.45492 15.48276
-#> 5 15.15182 14.73770 15.56595
-#> 6 15.12783 14.76358 15.49208
+#> 1 14.69521 14.34029 15.05013
+#> 2 14.74433 14.31945 15.16921
+#> 3 14.86453 14.48096 15.24810
+#> 4 14.48970 12.79010 16.18929
+#> 5 14.54476 12.89342 16.19610
+#> 6 14.54338 14.11337 14.97340
 ```
 
 ## Imported Packages

@@ -117,15 +117,13 @@ orig2optim_ssn_components <- function(initial_object, data_object = NULL) {
 #'
 #' Log scale (unconstrained) unless \code{range_constrain} requests (and
 #' \code{\link{get_range_constrain_setup}()} approved) bounding this specific
-#' range parameter, in which case a logit-odds scale bounded by
-#' \code{range_constrain_value} is used instead -- the per-component analogue
-#' of spmodel's single-range \code{orig2optim_range()}.
+#' range parameter, in which case a shifted logit scale is used.
 #'
 #' @param component_initial A single covariance component's initial-value
 #'   object (\code{tailup_initial}, \code{taildown_initial}, or
 #'   \code{euclid_initial}).
 #' @param constrain Whether this specific range parameter is constrained.
-#' @param range_constrain_value The shared range bound (ignored when
+#' @param range_constrain_value The shared effective-range bound (ignored when
 #'   \code{constrain} is not \code{TRUE}).
 #' @param prefix \code{"tailup"}, \code{"taildown"}, or \code{"euclid"} (used
 #'   to name the returned value).
@@ -138,7 +136,14 @@ orig2optim_range_component <- function(component_initial, constrain, range_const
   range <- component_initial$initial[["range"]]
   is_known <- component_initial$is_known[["range"]]
   if (isTRUE(constrain)) {
-    value <- logit(range / range_constrain_value)
+    type <- remove_covtype(class(component_initial)[1])
+    extra <- unname(component_initial$initial["extra"])
+    r_cap <- if (type == "matern") range_constrain_value / 3 else
+      range_from_effective_range(prefix, type, range_constrain_value, extra)
+    range_prop <- min(range / r_cap, 0.99)
+    # Shift the logit so its coordinate stays near the unconstrained log(range).
+    # value <- logit(range_prop)
+    value <- logit(range_prop) + log(r_cap)
     name <- paste0(prefix, "_range_logodds")
   } else {
     value <- log(range)

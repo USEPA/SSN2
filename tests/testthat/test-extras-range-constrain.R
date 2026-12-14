@@ -16,7 +16,7 @@ test_that("get_range_constrain_setup() returns range_constrain_value = NULL and 
   expect_false(setup$euclid_range_constrain)
 })
 
-test_that("get_range_constrain_setup() constrains every active range parameter to 4x the bounding box diagonal when range_constrain = TRUE and no initial ranges are supplied", {
+test_that("get_range_constrain_setup() caps effective ranges at 12 times the bounding box diagonal", {
   initial_object_val <- get_initial_object(
     tailup_type = "exponential", taildown_type = "exponential", euclid_type = "exponential", nugget_type = "nugget",
     tailup_initial = NULL, taildown_initial = NULL, euclid_initial = NULL, nugget_initial = NULL
@@ -25,7 +25,7 @@ test_that("get_range_constrain_setup() constrains every active range parameter t
 
   bbox <- sf::st_bbox(mf04p$obs)
   bbox_dist <- sqrt((bbox[["xmax"]] - bbox[["xmin"]])^2 + (bbox[["ymax"]] - bbox[["ymin"]])^2)
-  expect_equal(setup$range_constrain_value, 4 * bbox_dist)
+  expect_equal(setup$range_constrain_value, 12 * bbox_dist)
   expect_true(setup$tailup_range_constrain)
   expect_true(setup$taildown_range_constrain)
   expect_true(setup$euclid_range_constrain)
@@ -95,12 +95,13 @@ test_that("orig2optim_range_component() / optim2orig_range_component() round-tri
 })
 
 test_that("orig2optim_range_component() / optim2orig_range_component() round-trip on the logit-odds scale when constrain = TRUE", {
-  component_initial <- list(initial = c(de = 1, range = 8000), is_known = c(de = FALSE, range = FALSE))
+  component_initial <- euclid_initial("exponential", de = 1, range = 8000)
   transformed <- orig2optim_range_component(component_initial, TRUE, 100000, "euclid")
   expect_equal(names(transformed$value), "euclid_range_logodds")
-  expect_equal(unname(transformed$value), logit(8000 / 100000))
+  r_cap <- 100000 / 3
+  expect_equal(unname(transformed$value), logit(8000 / r_cap) + log(r_cap))
 
-  recovered <- optim2orig_range_component(transformed$value, 100000, "euclid")
+  recovered <- optim2orig_range_component(transformed$value, 100000, "euclid", c(euclid = "euclid_exponential"))
   expect_equal(recovered, 8000, tolerance = 1e-8)
 })
 
@@ -122,6 +123,10 @@ test_that("orig2optim_ssn_components() / optim2orig_ssn_components() round-trip 
     taildown_range_constrain = FALSE,
     euclid_range_constrain = TRUE
   )
+  classes <- c(tailup = "tailup_exponential", taildown = "taildown_exponential",
+               euclid = "euclid_exponential")
+  class(initial_object$tailup_initial) <- classes[["tailup"]]
+  class(initial_object$euclid_initial) <- classes[["euclid"]]
 
   optim_val <- orig2optim_ssn_components(initial_object, data_object)
   expect_true("tailup_range_logodds" %in% names(optim_val$value))
@@ -130,7 +135,7 @@ test_that("orig2optim_ssn_components() / optim2orig_ssn_components() round-trip 
   expect_false("tailup_range_log" %in% names(optim_val$value))
   expect_false("euclid_range_log" %in% names(optim_val$value))
 
-  recovered <- optim2orig_ssn_components(optim_val$value, range_constrain_value = data_object$range_constrain_value)
+  recovered <- optim2orig_ssn_components(optim_val$value, classes, data_object$range_constrain_value)
   expect_equal(unname(recovered[["tailup_range"]]), 8000, tolerance = 1e-8)
   expect_equal(unname(recovered[["taildown_range"]]), 5000)
   expect_equal(unname(recovered[["euclid_range"]]), 3000, tolerance = 1e-8)

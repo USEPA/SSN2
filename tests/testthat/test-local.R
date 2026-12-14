@@ -28,7 +28,7 @@ test_that("generics work local big data", {
   )
 
   ######### Fit Tests
-  expect_equal(coef(ssn_mod1_bd), c("(Intercept)" = 74.66, "ELEV_DEM" = -0.0310), tolerance = 0.01)
+  expect_equal(coef(ssn_mod1_bd), c("(Intercept)" = 75.50437, ELEV_DEM = -0.03140393), tolerance = 0.01)
   expect_equal(length(unique(ssn_mod1_bd$local_index)), ceiling(NROW(mf04p$obs) / 100))
   expect_equal(coef(ssn_mod2_bd), c("(Intercept)" = 85.64, "ELEV_DEM" = -0.0365), tolerance = 0.01)
   expect_equal(length(unique(ssn_mod2_bd$local_index)), ceiling(NROW(mf04p$obs) / 20))
@@ -69,7 +69,7 @@ test_that("generics work local big data", {
   )
 
   ######### Fit Tests
-  expect_equal(coef(ssn_mod1_bd), c("(Intercept)" = 7.72, "ELEV_DEM" = -0.0026), tolerance = 0.01)
+  expect_equal(coef(ssn_mod1_bd), c("(Intercept)" = 7.453745, ELEV_DEM = -0.002465973), tolerance = 0.01)
   expect_equal(length(unique(ssn_mod1_bd$local_index)), ceiling(NROW(mf04p$obs) / 100))
   expect_equal(coef(ssn_mod2_bd), c("(Intercept)" = 8.922, "ELEV_DEM" = -0.0030), tolerance = 0.01)
   expect_equal(length(unique(ssn_mod2_bd$local_index)), ceiling(NROW(mf04p$obs) / 20))

@@ -59,8 +59,8 @@ add_randcov_grid <- function(cov_grid, initial_NA_object, data_object, ns2) {
 #' Build Euclidean range/shape starting values, expanding over shape when unknown
 #'
 #' @param euclid_initial The Euclidean covariance initial-value object.
-#' @param euclid_range A distance (or vector of distances) to convert into a
-#'   range starting value via \code{\link{get_cov_initial_range}()}.
+#' @param euclid_range A vector of effective ranges. For shape families,
+#'   these are returned for conversion after the grid has a shape column.
 #' @param euclid_max The Euclidean distance anchor (currently unused; kept
 #'   for a call signature consistent with related helpers).
 #' @param extra An optional vector of shape (\code{"extra"}) starting values
@@ -87,7 +87,7 @@ get_euclid_start_values <- function(euclid_initial, euclid_range, euclid_max, ex
       !is.na(euclid_initial$initial[["extra"]])) {
     extra <- rep(euclid_initial$initial[["extra"]], length(euclid_range))
   }
-  list(range = get_cov_initial_range(euclid_initial, euclid_range), extra = extra)
+  list(range = euclid_range, extra = extra)
 }
 
 #' Extract the Euclidean starting values from the best grid candidate

@@ -15,7 +15,7 @@ test_that("orig2optim_ssn_components / optim2orig_ssn_components round-trip natu
   )
 
   optim_val <- orig2optim_ssn_components(initial_object)
-  recovered <- optim2orig_ssn_components(optim_val$value)
+  recovered <- optim2orig_ssn_components(optim_val$value, classes = NULL)
 
   expect_equal(unname(recovered[["tailup_de"]]), 2.5)
   expect_equal(unname(recovered[["tailup_range"]]), 8000)

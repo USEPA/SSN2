@@ -181,7 +181,10 @@ test_that("stream wave sparse and dense grid anchors use the kernel scale", {
     reference <- ssn_decorrelate_grid(Summer_mn ~ ELEV_DEM, mf04p, tailup_type = "spherical",
       taildown_type = "spherical", euclid_type = "wave", additive = "afvArea", dense_grid = dense)
     for (component in c("tailup", "taildown", "euclid")) {
-      expect_equal(wave[[paste0(component, "_range")]], reference[[paste0(component, "_range")]])
+      column <- paste0(component, "_range")
+      expected <- if (component == "euclid") reference[[column]] else
+        range_from_effective_range(component, "wave", reference[[column]])
+      expect_equal(wave[[column]], expected)
     }
     expect_equal(nrow(wave), nrow(reference))
   }

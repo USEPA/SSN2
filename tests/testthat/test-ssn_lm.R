@@ -8,6 +8,7 @@ test_that("generics work ssn_lm point data", {
     tailup_type = "exponential",
     taildown_type = "exponential", euclid_type = "exponential",
     nugget_type = "nugget", additive = "afvArea", control = list(maxit = 500),
+    range_constrain = FALSE,
     tailup_initial = tailup_initial("exponential", 2.2492, 22085.989, known = "none"),
     taildown_initial = taildown_initial("exponential", 0.0833, 7361.9963, known = "none"),
     euclid_initial = euclid_initial("exponential", 0.0833, 6988.4664, known = "none"),

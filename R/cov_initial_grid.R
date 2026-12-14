@@ -114,12 +114,16 @@ build_cov_initial_grid <- function(initial_NA_object, data_object, is_glm = FALS
   grid$taildown_range <- get_cov_initial_range(initial_NA_object$taildown_initial,
                                               grid$taildown_range * data_object$tail_max)
   euclid_distance <- grid$euclid_range * data_object$euclid_max
-  grid$euclid_range <- get_cov_initial_range(initial_NA_object$euclid_initial, euclid_distance)
+  euclid_type <- remove_covtype(class(initial_NA_object$euclid_initial)[1])
+  grid$euclid_range <- if (euclid_has_extra(euclid_type)) {
+    euclid_distance
+  } else {
+    get_cov_initial_range(initial_NA_object$euclid_initial, euclid_distance)
+  }
   grid$rotate <- 0
   grid$scale <- 1
 
   euclid <- initial_NA_object$euclid_initial
-  euclid_type <- remove_covtype(class(euclid)[1])
   if (euclid_has_extra(euclid_type)) {
     extras <- switch(euclid_type, matern = c(1, 4), cauchy = c(0.5, 2),
                      pexponential = c(0.4, 1.6))
@@ -132,6 +136,11 @@ build_cov_initial_grid <- function(initial_NA_object, data_object, is_glm = FALS
       candidate$euclid_extra <- starts$extra
       candidate
     }))
+    if (data_object$euclid_max != 0) {
+      grid$euclid_range <- mapply(function(er, extra) {
+        range_from_effective_range("euclid", euclid_type, er, extra)
+      }, grid$euclid_range, grid$euclid_extra)
+    }
   }
   if (is_glm) {
     grid$dispersion <- 1
@@ -154,28 +163,20 @@ build_cov_initial_grid <- function(initial_NA_object, data_object, is_glm = FALS
 
 #' Convert a distance anchor into a kernel-specific range starting value
 #'
-#' Divides the given distance by a family-specific scaling factor (matching
-#' spmodel's own automatic range-starting-value convention): 3 for
-#' exponential/Matern/powered-exponential, \code{sqrt(3)} for Euclidean
-#' Gaussian, and 1 otherwise (including stream Gaussian).
+#' Converts an effective range to the corresponding range parameter for a
+#' covariance family without a shape parameter.
 #'
 #' @param initial A single covariance component's initial-value object
 #'   (used only for its class/type).
 #' @param distance A distance value (or vector) to convert.
 #'
-#' @return \code{distance} divided by the family-specific scaling factor
-#'   (\code{Inf} if \code{type} is \code{"none"}).
+#' @return The range parameter (\code{Inf} for an inactive component).
 #'
 #' @noRd
 get_cov_initial_range <- function(initial, distance) {
   type <- remove_covtype(class(initial)[1])
   if (type == "none") return(rep(Inf, length(distance)))
-  if (type == "gaussian" && !inherits(initial, "euclid_gaussian")) {
-    # The stream Gaussian kernel differs from the Euclidean Gaussian kernel.
-    divisor <- 1
-  } else {
-    divisor <- switch(type, exponential = 3, gaussian = sqrt(3),
-                      matern = 3, pexponential = 3, 1)
-  }
-  distance / divisor
+  if (all(distance == 0)) return(distance)
+  component <- strsplit(class(initial)[1], "_", fixed = TRUE)[[1]][1]
+  range_from_effective_range(component, type, distance)
 }

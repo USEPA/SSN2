@@ -4,6 +4,7 @@ test_that("prediction works", {
     tailup_type = "exponential",
     taildown_type = "exponential", euclid_type = "exponential",
     nugget_type = "nugget", additive = "afvArea", control = list(maxit = 500),
+    range_constrain = FALSE,
     tailup_initial = tailup_initial("exponential", 2.2492, 22085.989, known = "none"),
     taildown_initial = taildown_initial("exponential", 0.0833, 7361.9963, known = "none"),
     euclid_initial = euclid_initial("exponential", 0.0833, 6988.4664, known = "none"),
@@ -54,7 +55,7 @@ test_that("prediction works", {
 
   preds_CH_conf <- predict(ssn_mod2, "CapeHorn", interval = "confidence", fit_correct = FALSE)
   expect_equal(dim(preds_CH_conf), c(n_CH, 3))
-  expect_equal(preds_CH_conf[1, ], c("fit" = 2.495, "lwr" = 1.597, "upr" = 3.392), tolerance = 0.01)
+  expect_equal(preds_CH_conf[1, ], c(fit = 2.49256, lwr = 2.335952, upr = 2.649168), tolerance = 0.01)
 
   preds_p1_pred <- predict(ssn_mod2, "pred1km", interval = "prediction", level = 0.9, fit_correct = FALSE)
   expect_equal(dim(preds_p1_pred), c(n_p1, 3))

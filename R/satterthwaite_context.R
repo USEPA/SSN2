@@ -366,9 +366,8 @@ get_vcov_theta_numeric <- function(context, numderiv_args = NULL) {
   # because it accommodates any transformation (e.g., exp vs expit)
   delta_transform_eta <- function(eta) {
     fill <- fill_optim_par(context$orig2optim_object, eta)
-    euclid_type <- remove_covtype(context$orig2optim_object$classes[["euclid"]])
     orig_ssn <- optim2orig_ssn_components(
-      fill$par_ssn, euclid_type, context$orig2optim_object$range_constrain_value
+      fill$par_ssn, context$orig2optim_object$classes, context$orig2optim_object$range_constrain_value
     )
     orig_randcov <- optim2orig_randcov_components(fill$par_randcov)
     full <- c(orig_ssn, orig_randcov)

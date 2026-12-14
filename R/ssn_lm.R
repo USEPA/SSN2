@@ -116,13 +116,15 @@
 #'   \code{list(size = 200, method = "kmeans", var_adjust = "theoretical", parallel = FALSE)}.
 #' @param range_constrain An optional logical that indicates whether the range
 #'   should be constrained to enhance numerical stability. If \code{range_constrain = TRUE},
-#'   the maximum possible range value is 4 times the maximum Euclidean distance in the domain.
+#'   the range is bounded at the value that implies the effective range is 12 times
+#'   the diagonal of the observed data's bounding box.
 #'   The same value of \code{range_constrain} is applied to tailup, taildown, and Euclidean covariances.
 #'   If \code{range_constrain = FALSE}, then maximum possible range is unbounded.
-#'   The default is \code{FALSE}.
-#'   Note that if \code{range_constrain = TRUE} and the value of \code{range} in \code{spcov_initial}
-#'   is larger than \code{range_constrain}, then \code{range_constrain} is set to
-#'   \code{FALSE}.
+#'   The default is \code{TRUE}.
+#'   Note that if \code{range_constrain = TRUE} and the value of \code{range} in
+#'   \code{tailup_initial}, \code{taildown_initial}, or \code{euclid_initial} has an
+#'   effective range larger than the bound implied by \code{range_constrain = TRUE},
+#'   then \code{range_constrain} is set to \code{FALSE} for that covariance.
 #' @param ddf The denominator degrees of freedom to be used for eventual hypothesis testing
 #'   (e.g., \code{confint()}, \code{summary()}, or \code{tidy()} calls on the fitted model object).
 #'   \code{"asymptotic"} assumes infinite degrees of freedom, implying z-tests.
@@ -343,7 +345,7 @@ ssn_lm <- function(formula, ssn.object,
   if (missing(randcov_initial)) randcov_initial <- NULL
   if (missing(partition_factor)) partition_factor <- NULL
   if (missing(local)) local <- NULL
-  if (missing(range_constrain)) range_constrain <- FALSE
+  if (missing(range_constrain)) range_constrain <- TRUE
   if (missing(ddf)) ddf <- NULL
   if (!is.null(ddf)) determine_ddf(ddf, n = 0L)
 

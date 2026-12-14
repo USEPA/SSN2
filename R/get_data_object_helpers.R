@@ -300,20 +300,8 @@ build_partition_list <- function(partition_factor, obdata_list) {
 
 #' Resolve range_constrain into a shared bound and a per-component decision
 #'
-#' Matches spmodel's \code{range_constrain}: when requested, each active range
-#' parameter (tailup, taildown, euclid) is optimized on a bounded logit-odds
-#' scale instead of an unconstrained log scale, capped at \code{4 *} the
-#' bounding-box diagonal of the observed coordinates. Unlike spmodel (which
-#' has a single range parameter), SSN2 has three range parameters spanning
-#' two distance metrics (tailup/taildown act on hydrologic distance, euclid on
-#' Euclidean distance); a single shared bound based on the (Euclidean)
-#' bounding-box diagonal is used for all three, for simplicity and
-#' consistency with the bounding box's use elsewhere in the package (e.g. the
-#' big-data distance anchors in \code{get_data_object_bigdata()}).
-#' Constraining is skipped per-parameter when that range is already known
-#' (fixed), when its covariance type is \code{"none"}, or when its own
-#' initial value already exceeds the bound (mirroring spmodel's own
-#' auto-disable rules).
+#' When requested, the effective range of each eligible component is bounded
+#' at 12 times the diagonal of the observed coordinates' bounding box.
 #'
 #' @param obdata The observed data (used only for its coordinates).
 #' @param initial_object A joint covariance initial-value object.
@@ -333,16 +321,15 @@ get_range_constrain_setup <- function(obdata, initial_object, range_constrain) {
 
   bbox <- sf::st_bbox(obdata)
   bbox_dist <- sqrt((bbox[["xmax"]] - bbox[["xmin"]])^2 + (bbox[["ymax"]] - bbox[["ymin"]])^2)
-  max_range_scale <- 4
-  range_constrain_value <- max_range_scale * bbox_dist
+  range_constrain_value <- 12 * bbox_dist
 
   resolve_component <- function(component_initial, none_class) {
-    if (!range_constrain || inherits(component_initial, none_class)) {
+    type <- remove_covtype(class(component_initial)[1])
+    component <- strsplit(class(component_initial)[1], "_", fixed = TRUE)[[1]][1]
+    if (!range_constrain || bbox_dist == 0 || inherits(component_initial, none_class) ||
+        (component == "euclid" && type == "jbessel")) {
       return(FALSE)
     }
-    # no initial range supplied (common case, later filled in by the
-    # covariance starting-value grid search) -- nothing to compare, so
-    # constrain freely
     if (!("range" %in% names(component_initial$initial))) {
       return(TRUE)
     }
@@ -350,7 +337,12 @@ get_range_constrain_setup <- function(obdata, initial_object, range_constrain) {
       return(FALSE)
     }
     component_range <- component_initial$initial[["range"]]
-    if (!is.na(component_range) && component_range > range_constrain_value) {
+    extra <- unname(component_initial$initial["extra"])
+    if (length(extra) == 0 || is.na(extra)) {
+      extra <- switch(type, matern = 2, cauchy = 1, pexponential = 0.8, NULL)
+    }
+    if (!is.na(component_range) &&
+        effective_range_from_range(component, type, component_range, extra) > range_constrain_value) {
       return(FALSE)
     }
     TRUE

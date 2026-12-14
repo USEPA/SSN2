@@ -123,7 +123,7 @@ test_that("shape expansion preserves spmodel's family-specific range corners", {
     for (shape in unique(grid$euclid_extra)) {
       rows <- grid[grid$euclid_extra == shape, ]
       ranges <- sort(unique(rows$euclid_range))
-      expect_equal(ranges, c(10, 30) / if (type == "cauchy") 1 else 3)
+      expect_equal(ranges, range_from_effective_range("euclid", type, c(10, 30), extra = shape))
     }
     fixture$initial$euclid_initial <- euclid_initial_NA(
       euclid_initial(type, extra = 1, range = 5, known = "none"), fixture$data)
@@ -135,17 +135,32 @@ test_that("shape expansion preserves spmodel's family-specific range corners", {
 test_that("range scaling follows each Euclidean and stream kernel convention", {
   euclid <- c("exponential", "gaussian", "spherical", "circular", "cubic", "pentaspherical",
                "wave", "jbessel", "gravity", "rquad", "magnetic", "matern", "cauchy", "pexponential")
-  factors <- c(3, sqrt(3), rep(1, 9), 3, 1, 3)
-  for (i in seq_along(euclid)) {
-    expect_equal(get_cov_initial_range(euclid_initial(euclid[i]), c(25, 75)), c(25, 75) / factors[i])
+  for (type in euclid) {
+    anchors <- c(25, 75)
+    if (euclid_has_extra(type)) {
+      range <- range_from_effective_range("euclid", type, anchors, extra = 1)
+      expect_equal(as.numeric(cov_matrix(euclid_params(type, de = 1, range = range[1], extra = 1),
+                                         list(euclid_mat = anchors[1]), FALSE)), exp(-3))
+    } else {
+      expect_equal(get_cov_initial_range(euclid_initial(type), anchors),
+                   range_from_effective_range("euclid", type, anchors))
+    }
   }
+  gaussian_root <- uniroot(function(x) {
+    2 * exp(-x^2) * pnorm(-x * sqrt(2)) - exp(-3)
+  }, c(0, 4), tol = 1e-12)$root
+  mariah_root <- uniroot(function(x) {
+    log1p(90 * x) / (90 * x) - exp(-3)
+  }, c(0.01, 4), tol = 1e-12)$root
   for (constructor in list(tailup_initial, taildown_initial)) {
-    for (type in c("linear", "spherical", "epa", "mariah")) {
+    for (type in c("linear", "spherical", "epa")) {
       expect_equal(get_cov_initial_range(constructor(type), c(25, 75)), c(25, 75))
     }
     expect_equal(get_cov_initial_range(constructor("exponential"), c(25, 75)), c(25, 75) / 3)
     ranges <- get_cov_initial_range(constructor("gaussian"), c(25, 75))
-    expect_equal(ranges, c(25, 75))
+    expect_equal(ranges, c(25, 75) / gaussian_root)
+    expect_equal(get_cov_initial_range(constructor("mariah"), c(25, 75)),
+                 c(25, 75) / mariah_root)
   }
 })
 

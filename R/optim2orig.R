@@ -9,9 +9,8 @@ optim2orig <- function(orig2optim_object, par) {
   fill_optim_par_val <- fill_optim_par(orig2optim_object, par)
 
   # store all values and perform appropriate inverse transformations
-  euclid_type <- remove_covtype(orig2optim_object$classes[["euclid"]])
   fill_orig_val_ssn <- optim2orig_ssn_components(
-    fill_optim_par_val$par_ssn, euclid_type, orig2optim_object$range_constrain_value
+    fill_optim_par_val$par_ssn, orig2optim_object$classes, orig2optim_object$range_constrain_value
   )
 
   # handle random effects
@@ -24,9 +23,8 @@ optim2orig <- function(orig2optim_object, par) {
 optim2orig_glm <- function(orig2optim_object, par) {
   fill_optim_par_val <- fill_optim_par(orig2optim_object, par)
 
-  euclid_type <- remove_covtype(orig2optim_object$classes[["euclid"]])
   fill_orig_val_ssn <- optim2orig_ssn_components(
-    fill_optim_par_val$par_ssn, euclid_type, orig2optim_object$range_constrain_value
+    fill_optim_par_val$par_ssn, orig2optim_object$classes, orig2optim_object$range_constrain_value
   )
   dispersion <- exp(fill_optim_par_val$par_ssn[["dispersion_log"]])
   fill_orig_val_ssn <- c(fill_orig_val_ssn, dispersion = dispersion)

@@ -6,10 +6,18 @@ test_that("stream wave constructors retain two-parameter specifications", {
     expect_identical(names(params), c("de", "range"))
     expect_equal(initial$initial, c(de = 2, range = 10))
     expect_true(all(initial$is_known))
-    expect_equal(get_cov_initial_range(initial, c(1, 20)), c(1, 20))
     expect_warning(value <- get_effective_range(params),
       '"wave" effective range is not well defined. A potential candidate value is used.', fixed = TRUE)
     expect_equal(value, 200)
+  }
+})
+
+test_that("stream wave starts use the first effective-range crossing", {
+  skip_if_not_installed("pracma")
+  root <- uniroot(function(x) stream_wave_connected(x, 1) - exp(-3),
+                  c(2, pi), tol = 1e-12)$root
+  for (constructor in list(tailup_initial, taildown_initial)) {
+    expect_equal(get_cov_initial_range(constructor("wave"), c(1, 20)), c(1, 20) / root)
   }
 })
 
