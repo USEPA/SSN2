@@ -17,6 +17,7 @@
 
 ## Bug Fixes
 
+* Fixed a bug in `conditional(object, simulate_covparams = TRUE, ...)` that could produce an error when covariance parameter estimates were near a boundary of the parameter space.
 * Fixed a bug that affected the block prediction standard errors when `local$method_new = "subset"`.
 * Fixed a bug that affected `vcov(object, var_correct = TRUE, ...)` when `object` was fit with `ssn_glm(..., local)` and `local$var_adjust` was not equal to `"none"`.
 

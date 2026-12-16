@@ -141,34 +141,21 @@ test_that("known covariance parameters are never perturbed by simulate_covparams
   expect_false("tailup_range" %in% rownames(cov_out))
 })
 
-test_that("simulate_theta_draw_ssn()'s clamp-to-boundary fallback is always valid", {
-  # direct unit test, mirroring spmodel's own simulate_theta_draw() test: a
-  # huge covariance forces essentially every reject-and-redraw attempt to
-  # fail, exercising the clamp-to-boundary fallback
-  theta_hat_free <- c(tailup_de = 1, tailup_range = 500)
-  huge_vcov <- diag(1e6, 2)
-  dimnames(huge_vcov) <- list(names(theta_hat_free), names(theta_hat_free))
-  huge_lowchol <- t(chol(huge_vcov))
-
-  set.seed(2)
-  draws <- lapply(1:30, function(i) {
-    SSN2:::simulate_theta_draw_ssn(theta_hat_free, huge_lowchol, names(theta_hat_free), "exponential", max_attempts = 5)
-  })
-  de_vals <- vapply(draws, function(x) x$theta[["tailup_de"]], numeric(1))
-  range_vals <- vapply(draws, function(x) x$theta[["tailup_range"]], numeric(1))
-  exhausted_flags <- vapply(draws, function(x) x$exhausted, logical(1))
-
-  expect_true(all(is.finite(c(de_vals, range_vals))))
-  expect_true(all(de_vals >= 0) && all(range_vals >= 0))
-  # a clamped range of exactly 0 must also force de to 0 (avoids
-  # division-by-zero in exp(-d/range)-style formulas downstream)
-  expect_true(all(de_vals[range_vals == 0] == 0))
-  # a 1e6-variance draw around small fitted values should exhaust essentially
-  # every attempt
-  expect_true(any(exhausted_flags))
+test_that("simulate_theta_draw_ssn() falls back to fitted parameters", {
+  # a zero factor makes every draw equal the center
+  theta <- c(tailup_de = 1, tailup_range = 500)
+  zero <- matrix(0, 2, 2)
+  invalid <- theta
+  invalid[["tailup_de"]] <- -1
+  draw <- SSN2:::simulate_theta_draw_ssn(invalid, zero, names(theta), "exponential", max_attempts = 5)
+  expect_true(draw$fallback)
+  expect_identical(draw$theta, invalid)
+  draw <- SSN2:::simulate_theta_draw_ssn(theta, zero, names(theta), "exponential", max_attempts = 5)
+  expect_false(draw$fallback)
+  expect_equal(draw$theta, theta)
 })
 
-test_that("exhausted covariance-parameter draws are reported via an aggregated warning()", {
+test_that("conditional warns once and returns fitted covariance on fallback", {
   copy_lsn_to_temp()
   temp_path <- paste0(tempdir(), "/MiddleFork04.ssn")
   mf04p <- ssn_import(temp_path, predpts = "CapeHorn", overwrite = TRUE)
@@ -182,43 +169,15 @@ test_that("exhausted covariance-parameter draws are reported via an aggregated w
     additive = "afvArea"
   )
 
-  sw <- SSN2:::get_satterthwaite_cached(fit, method = "numeric")
-  expect_false(is.null(sw$vcov_theta))
-  # Force rejection while retaining a positive nugget after clamping.
-  sw$context$cov_val_free[c("tailup_de", "nugget")] <- c(-1e6, 1)
-  sw$vcov_theta[] <- diag(1e-6, nrow(sw$vcov_theta))
-  context <- SSN2:::get_conditional_context(fit, "CapeHornSmall")
-
-  set.seed(2)
-  expect_warning(
-    SSN2:::draw_conditional_covparams(fit, context, sw, samples = 8, output = "newdata", max_attempts = 1),
-    "exhausted 1"
-  )
-})
-
-test_that("a doubly-degenerate clamped covariance-parameter draw errors clearly instead of crashing in chol()", {
-  copy_lsn_to_temp()
-  temp_path <- paste0(tempdir(), "/MiddleFork04.ssn")
-  mf04p <- ssn_import(temp_path, predpts = "CapeHorn", overwrite = TRUE)
-  mf04p$preds$CapeHornSmall <- mf04p$preds$CapeHorn[1:8, ]
-  ssn_create_distmat(mf04p, predpts = "CapeHornSmall", overwrite = TRUE, among_predpts = TRUE)
-
-  fit <- ssn_lm(
-    formula = Summer_mn ~ ELEV_DEM,
-    ssn.object = mf04p,
-    tailup_type = "exponential",
-    additive = "afvArea"
-  )
-
-  sw <- SSN2:::get_satterthwaite_cached(fit, method = "numeric")
-  sw$context$cov_val_free[c("tailup_de", "nugget")] <- -1e6
-  sw$vcov_theta[] <- diag(1e-6, nrow(sw$vcov_theta))
-  context <- SSN2:::get_conditional_context(fit, "CapeHornSmall")
-
-  expect_error(
-    SSN2:::draw_conditional_covparams(fit, context, sw, samples = 2, output = "newdata", max_attempts = 1),
-    "degenerate"
-  )
+  fitted <- SSN2:::get_satterthwaite_cached(fit, method = "numeric")$context$cov_val_free
+  local_mocked_bindings(is_valid_covparam_field = function(...) FALSE, .package = "SSN2")
+  expect_no_warning(expect_warning(
+    out <- conditional(fit, "CapeHornSmall", samples = 5, simulate_covparams = TRUE,
+      output = c("newdata", "cov")),
+    "In 5 of 5 samples, no valid covariance parameter draw"))
+  expect_equal(dim(out$newdata), c(8L, 5L))
+  expect_true(all(is.finite(out$newdata)))
+  expect_equal(out$cov, matrix(fitted, length(fitted), 5L, dimnames = list(names(fitted), NULL)))
 })
 
 test_that("simulate_covparams is ssn_lm()-only; passing it to conditional.ssn_glm() is silently ignored (matches spmodel parity)", {

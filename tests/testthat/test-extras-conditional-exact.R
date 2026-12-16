@@ -184,7 +184,7 @@ test_that("covariance-parameter draws retain paired realized effects without pre
     get_satterthwaite_cached = function(...) sw,
     simulate_theta_draw_ssn = function(...) {
       count <<- count + 1L
-      list(theta = theta * count, exhausted = FALSE, invalid_names = character())
+      list(theta = theta * count, fallback = FALSE)
     },
     fill_perturbed_params_object = function(theta, ...) {
       params$nugget[["nugget"]] <- theta[["nugget"]]

@@ -509,59 +509,12 @@ is_valid_covparam_field <- function(name, value, euclid_type) {
   value >= 0
 }
 
-#' Clamp a simulated covariance-parameter value to its nearest valid boundary
-#'
-#' Used by \code{\link{simulate_theta_draw_ssn}()} once its reject-and-redraw
-#' loop exhausts \code{max_attempts}; the field-by-field boundary logic
-#' mirrors \code{\link{is_valid_covparam_field}()}'s own field-specific valid
-#' ranges.
-#'
-#' @param name The parameter's free-parameter name.
-#' @param value The simulated value to clamp.
-#' @param euclid_type The Euclidean covariance type, used to bound
-#'   \code{"euclid_extra"}.
-#'
-#' @return The clamped value.
-#'
-#' @noRd
-clamp_covparam_field <- function(name, value, euclid_type) {
-  if (grepl("_de$", name)) {
-    return(max(0, value))
-  }
-  if (grepl("_range$", name)) {
-    return(max(0, value))
-  }
-  if (identical(name, "euclid_rotate")) {
-    return(min(max(value, 0), pi))
-  }
-  if (identical(name, "euclid_scale")) {
-    return(min(max(value, .Machine$double.eps), 1))
-  }
-  if (identical(name, "euclid_extra")) {
-    if (identical(euclid_type, "matern")) {
-      return(min(max(value, 0.2), 5))
-    }
-    if (identical(euclid_type, "cauchy")) {
-      return(max(value, .Machine$double.eps))
-    }
-    if (identical(euclid_type, "pexponential")) {
-      return(min(max(value, .Machine$double.eps), 2))
-    }
-    return(value)
-  }
-  if (identical(name, "nugget")) {
-    return(max(0, value))
-  }
-  max(0, value)
-}
-
 #' Simulate one covariance-parameter draw via reject-and-redraw
 #'
 #' Draws \code{theta ~ N(theta_hat_free, vcov_theta)} repeatedly (up to
 #' \code{max_attempts} times) until every free covariance-parameter field is
-#' valid (see \code{\link{is_valid_covparam_field}()}); if every attempt
-#' fails, clamps the last draw to its nearest valid boundary via
-#' \code{\link{clamp_covparam_field}()} instead.
+#' valid (see \code{\link{is_valid_covparam_field}()}); if every attempt is
+#' invalid, use the fitted parameters.
 #'
 #' @param theta_hat_free The fitted free covariance-parameter values (on the
 #'   original, not optimization, scale).
@@ -569,41 +522,24 @@ clamp_covparam_field <- function(name, value, euclid_type) {
 #'   covariance-parameter estimates' variance-covariance matrix.
 #' @param cov_names_free Names of the free covariance-parameter fields.
 #' @param euclid_type The Euclidean covariance type.
-#' @param max_attempts The maximum number of reject-and-redraw attempts.
+#' @param max_attempts The number of reject-and-redraw attempts before falling
+#'   back to the fitted parameters. The default is 50.
 #'
-#' @return A list with \code{theta} (the accepted or clamped draw),
-#'   \code{exhausted} (whether every attempt was rejected), and
-#'   \code{invalid_names} (which fields were invalid on the final attempt).
+#' @return A list with \code{theta} (the accepted draw, or the fitted values)
+#'   and \code{fallback} (whether the fitted values were used).
 #'
 #' @noRd
 simulate_theta_draw_ssn <- function(theta_hat_free, vcov_theta_lowchol, cov_names_free,
                                      euclid_type, max_attempts = 50) {
-  draw <- NULL
   for (attempt in seq_len(max_attempts)) {
     draw <- theta_hat_free + as.numeric(vcov_theta_lowchol %*% rnorm(length(theta_hat_free)))
     names(draw) <- cov_names_free
     valid <- vapply(cov_names_free, function(nm) is_valid_covparam_field(nm, draw[[nm]], euclid_type), logical(1))
     if (all(valid)) {
-      return(list(theta = draw, exhausted = FALSE, invalid_names = character(0)))
+      return(list(theta = draw, fallback = FALSE))
     }
   }
-
-  invalid_names <- cov_names_free[!valid]
-  clamped <- vapply(cov_names_free, function(nm) clamp_covparam_field(nm, draw[[nm]], euclid_type), numeric(1))
-  names(clamped) <- cov_names_free
-
-  for (comp in c("tailup", "taildown", "euclid")) {
-    range_name <- paste0(comp, "_range")
-    de_name <- paste0(comp, "_de")
-    if (range_name %in% cov_names_free && clamped[[range_name]] == 0) {
-      clamped[[range_name]] <- .Machine$double.eps
-      if (de_name %in% cov_names_free) {
-        clamped[[de_name]] <- 0
-      }
-    }
-  }
-
-  list(theta = clamped, exhausted = TRUE, invalid_names = invalid_names)
+  list(theta = theta_hat_free, fallback = TRUE)
 }
 
 #' Draw exact conditional samples with simulated covariance-parameter uncertainty
@@ -627,13 +563,11 @@ simulate_theta_draw_ssn <- function(theta_hat_free, vcov_theta_lowchol, cov_name
 #'   \code{"object"}, \code{"beta"}, \code{"newdata"}, \code{"cov"},
 #'   \code{"ssn"}, \code{"tailup"}, \code{"taildown"}, \code{"euclid"},
 #'   \code{"nugget"}, \code{"randcov"}.
-#' @param max_attempts The maximum reject-and-redraw attempts per replicate;
-#'   see \code{\link{simulate_theta_draw_ssn}()}.
 #'
 #' @return A list with elements named by \code{output}.
 #'
 #' @noRd
-draw_conditional_covparams <- function(object, context, sw, samples, output, max_attempts = 50) {
+draw_conditional_covparams <- function(object, context, sw, samples, output) {
   sw_context <- sw$context
   vcov_theta <- sw$vcov_theta
   cov_names_free <- sw_context$cov_names_free_orig
@@ -656,15 +590,11 @@ draw_conditional_covparams <- function(object, context, sw, samples, output, max
   new_val <- if (need_newdata) matrix(NA_real_, m, samples) else NULL
   new_cov <- matrix(NA_real_, length(cov_names_free), samples, dimnames = list(cov_names_free, NULL))
 
-  exhausted_count <- 0L
-  exhausted_params <- character(0)
+  n_fallback <- 0L
 
   for (b in seq_len(samples)) {
-    draw <- simulate_theta_draw_ssn(theta_hat_free, vcov_theta_lowchol, cov_names_free, euclid_type, max_attempts = max_attempts)
-    if (draw$exhausted) {
-      exhausted_count <- exhausted_count + 1L
-      exhausted_params <- union(exhausted_params, draw$invalid_names)
-    }
+    draw <- simulate_theta_draw_ssn(theta_hat_free, vcov_theta_lowchol, cov_names_free, euclid_type)
+    n_fallback <- n_fallback + isTRUE(draw$fallback)
     new_cov[, b] <- draw$theta[cov_names_free]
 
     if (need_beta) {
@@ -675,19 +605,7 @@ draw_conditional_covparams <- function(object, context, sw, samples, output, max
       de_total_b <- sum(params_object_b$tailup[["de"]], params_object_b$taildown[["de"]], params_object_b$euclid[["de"]])
       has_randcov_b <- !is.null(params_object_b$randcov)
       if (de_total_b == 0 && !has_randcov_b) {
-        nugget_b <- params_object_b$nugget[["nugget"]]
-        if (!(nugget_b > 0)) {
-          stop(
-            "A simulated covariance-parameter draw (replicate ", b, ") is degenerate ",
-            "(zero total spatial variance and zero nugget); conditional simulation cannot ",
-            "proceed for this replicate. This can happen when simulate_covparams = TRUE's ",
-            "reject-and-redraw exhausts its attempts and clamps to a boundary far from the ",
-            "fitted values -- inspect vcov(object, type = \"cov\") for ",
-            "near-boundary covariance-parameter estimates.",
-            call. = FALSE
-          )
-        }
-        cov_lowchol_base_b <- Matrix::Diagonal(n = object$n, x = sqrt(nugget_b))
+        cov_lowchol_base_b <- Matrix::Diagonal(n = object$n, x = sqrt(params_object_b$nugget[["nugget"]]))
       } else {
         cov_lowchol_base_b <- t(chol(covmatrix(object_b)))
       }
@@ -723,13 +641,8 @@ draw_conditional_covparams <- function(object, context, sw, samples, output, max
     }
   }
 
-  if (exhausted_count > 0) {
-    warning(
-      exhausted_count, " of ", samples, " simulated covariance-parameter draws exhausted ", max_attempts, " ",
-      "reject-and-redraw attempts and were clamped to their nearest valid boundary; affected ",
-      "parameter(s): ", paste(exhausted_params, collapse = ", "), ".",
-      call. = FALSE
-    )
+  if (n_fallback > 0) {
+    warning("In ", n_fallback, " of ", samples, " samples, no valid covariance parameter draw was found in 50 attempts, so the fitted covariance parameters were used. The covariance parameter estimates may be near a boundary of the parameter space.", call. = FALSE)
   }
 
   val <- list()
